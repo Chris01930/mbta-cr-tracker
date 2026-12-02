@@ -27,8 +27,8 @@ beforeEach(() => {
 });
 
 describe('schema v3 parsing', () => {
-  test('the vendored live config is v3 and normalizes its new fields', () => {
-    expect(vendored.schema_version).toBe(3);
+  test('the vendored live config (now v4) still normalizes the v3 fields', () => {
+    expect(vendored.schema_version).toBe(4);
 
     const lease = heritageInfo('1002');
     expect(lease).toMatchObject({ category: 'lease', categoryLabel: 'Lease power', owner: 'RSTX' });
@@ -104,7 +104,8 @@ describe('icon-less units never render a broken image', () => {
     // The live case: 1002 HAS an icon in config, but /icons/1002.png 403s
     // because the artwork was never uploaded.
     const url = heritageIconUrl('1002');
-    expect(url).toBe('https://trains.chrisnewell.net/icons/1002.png');
+    expect(url).toBe(vendored.heritage_units.find((u) => u.unit === '1002')?.icon);
+    expect(url).toMatch(/^https:\/\/trains\.chrisnewell\.net\/icons\/.+\.png$/);
     expect(isIconFailed(url)).toBe(false);
 
     markIconFailed(url!); // <Image onError>

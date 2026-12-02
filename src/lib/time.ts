@@ -36,6 +36,21 @@ export function formatTimestamp(iso: string | number | Date | null | undefined):
   return renderParts(parts);
 }
 
+/**
+ * Compact timestamp for one-line rows: M/D h:mma Eastern ("12/1 9:47pm"). The
+ * year is dropped while it's the current Eastern year and restored otherwise
+ * ("12/1/2025 9:47pm"), so an old report can't be mistaken for a recent one.
+ */
+export function formatShortTimestamp(
+  iso: string | number | Date | null | undefined,
+  nowMs: number = Date.now(),
+): string {
+  const full = formatTimestamp(iso);
+  if (full === '—') return full;
+  const thisYear = easternDateKey(new Date(nowMs)).slice(0, 4);
+  return full.replace(new RegExp(`^(\\d+/\\d+)/${thisYear} `), '$1 ');
+}
+
 /** Schedule / clock format: h:mma Eastern. */
 export function formatClock(iso: string | number | Date | null | undefined): string {
   if (iso == null) return '—';

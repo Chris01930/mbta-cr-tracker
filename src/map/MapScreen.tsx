@@ -1,10 +1,9 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Camera, Map } from '@maplibre/maplibre-react-native';
+import { Camera, Map, Marker, type CameraRef } from '@maplibre/maplibre-react-native';
 import { CONFIG } from '../config';
-import { useStore } from '../state/store';
-import type { VisibilityFilter } from '../lib/trains';
+import { useStore, useVisibilityFilter } from '../state/store';
 import { usePlayback } from '../hooks/usePlayback';
 import { CrNetwork } from './CrNetwork';
 import { Trails } from './Trails';
@@ -32,9 +31,6 @@ export function MapScreen() {
   const showTrails = useStore((s) => s.showTrails);
   const showRoutes = useStore((s) => s.showRoutes);
   const showStations = useStore((s) => s.showStations);
-  const showGhosts = useStore((s) => s.showGhosts);
-  const showRevenue = useStore((s) => s.showRevenue);
-  const showNonRevenue = useStore((s) => s.showNonRevenue);
   const [heritageOpen, setHeritageOpen] = useState(false);
   const [datesOpen, setDatesOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
@@ -43,14 +39,23 @@ export function MapScreen() {
   const [station, setStation] = useState<StationTarget | null>(null);
 
   // One stable filter object for markers + trails (so their memos don't churn).
-  const filter = useMemo<VisibilityFilter>(
-    () => ({ ghosts: showGhosts, revenue: showRevenue, nonRevenue: showNonRevenue }),
-    [showGhosts, showRevenue, showNonRevenue],
-  );
+  // Includes the "Notable only" restriction when that toggle is on.
+  const filter = useVisibilityFilter();
 
   // Tapping a marker also registers as a map tap on iOS; ignore that map tap
   // (which would otherwise deselect) briefly after a marker tap wins.
   const markerTapAt = useRef(0);
+
+  // "Center map on last position": fly to the requested coordinate and pin it.
+  // The pin stays until the next map tap so the spot is still findable after
+  // the camera settles (there's no train marker there — the cab isn't live).
+  const cameraRef = useRef<CameraRef>(null);
+  const mapFocus = useStore((s) => s.mapFocus);
+  const clearMapFocus = useStore((s) => s.clearMapFocus);
+  useEffect(() => {
+    if (!mapFocus) return;
+    cameraRef.current?.flyTo({ center: [mapFocus.lon, mapFocus.lat], zoom: FOCUS_ZOOM, duration: 900 });
+  }, [mapFocus]);
 
   const handleMarkerSelect = useCallback(
     (key: string) => {
@@ -65,7 +70,8 @@ export function MapScreen() {
     // selection a marker just made isn't immediately cleared.
     if (Date.now() - markerTapAt.current < 400) return;
     selectKey(null);
-  }, [selectKey]);
+    clearMapFocus();
+  }, [selectKey, clearMapFocus]);
 
   // Drives the playback timeline when playing (no-op in live mode).
   usePlayback();
@@ -81,6 +87,7 @@ export function MapScreen() {
         onPress={handleMapPress}
       >
         <Camera
+          ref={cameraRef}
           initialViewState={{
             center: CONFIG.initialCenter,
             zoom: CONFIG.initialZoom,
@@ -93,6 +100,21 @@ export function MapScreen() {
         />
         {showTrails && <Trails filter={filter} />}
         <TrainMarkers onSelect={handleMarkerSelect} filter={filter} />
+        {mapFocus && (
+          <Marker
+            id="last-seen-focus"
+            lngLat={[mapFocus.lon, mapFocus.lat]}
+            // Anchor the RING's center on the coordinate; the caption hangs below.
+            anchor="top"
+            offset={[0, -11]}
+            style={{ zIndex: 2000 }}
+          >
+            <View style={styles.focusPin} pointerEvents="none">
+              <View style={styles.focusRing} />
+              <Text style={styles.focusLabel}>{mapFocus.label}</Text>
+            </View>
+          </Marker>
+        )}
       </Map>
 
       {/* Ambient cue: amber frame around the map while viewing history. */}
@@ -128,7 +150,31 @@ export function MapScreen() {
   );
 }
 
+/** Close enough to read the surrounding stations, wide enough for context. */
+const FOCUS_ZOOM = 11.5;
+
 const styles = StyleSheet.create({
+  focusPin: { alignItems: 'center' },
+  focusRing: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 3,
+    borderColor: '#F5C518',
+    borderStyle: 'dashed',
+    backgroundColor: 'rgba(245,197,24,0.18)',
+  },
+  focusLabel: {
+    marginTop: 3,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 5,
+    overflow: 'hidden',
+    backgroundColor: 'rgba(20,20,24,0.92)',
+    color: '#F5C518',
+    fontSize: 11,
+    fontWeight: '700',
+  },
   root: { flex: 1 },
   map: { flex: 1 },
   overlay: {

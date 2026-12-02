@@ -1,0 +1,84 @@
+import React from 'react';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import type { CabCarInfo } from '../config/schema';
+
+/**
+ * One cab in the "All cab cars" picker, rendered from the config roster. A
+ * retired cab is grayed out (and the roster sorts it last) but stays pickable:
+ * a "retired" cab has come back into service before.
+ */
+export function CabRosterRow({
+  car,
+  isActive = false,
+  consistLabel,
+  pairedLabel,
+  onPress,
+}: {
+  car: CabCarInfo;
+  /** In the current live feed. */
+  isActive?: boolean;
+  /** "Sandwich" / "Doubleheader" when the cab carries a designation. */
+  consistLabel?: string;
+  /** "Unit 1030" / "2 units" when other units are already on this cab. */
+  pairedLabel?: string;
+  onPress: () => void;
+}) {
+  const meta = [car.model, car.mfg].filter(Boolean).join(' · ');
+  return (
+    <TouchableOpacity testID={`cab-row-${car.cab}`} style={styles.row} onPress={onPress}>
+      <View style={styles.inner}>
+        <View style={{ flexShrink: 1 }}>
+          <Text testID={`cab-num-${car.cab}`} style={[styles.num, car.retired && styles.retiredText]}>
+            Cab {car.cab}
+          </Text>
+          {!!meta && <Text style={[styles.meta, car.retired && styles.retiredMeta]}>{meta}</Text>}
+        </View>
+        <View style={styles.badges}>
+          {car.retired && (
+            <View style={[styles.badge, styles.badgeRetired]}>
+              <Text style={[styles.badgeText, styles.badgeRetiredText]}>Retired</Text>
+            </View>
+          )}
+          {isActive && (
+            <View style={[styles.badge, styles.badgeActive]}>
+              <Text style={styles.badgeText}>Active</Text>
+            </View>
+          )}
+          {!!consistLabel && (
+            <View style={[styles.badge, styles.badgeConsist]}>
+              <Text style={styles.badgeText}>{consistLabel}</Text>
+            </View>
+          )}
+          {!!pairedLabel && (
+            <View style={[styles.badge, styles.badgePaired]}>
+              <Text style={styles.badgeText}>{pairedLabel}</Text>
+            </View>
+          )}
+        </View>
+      </View>
+    </TouchableOpacity>
+  );
+}
+
+export const RETIRED_TEXT_COLOR = '#6B717C';
+
+const styles = StyleSheet.create({
+  row: {
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: 'rgba(255,255,255,0.1)',
+  },
+  inner: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  num: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  meta: { color: '#8A909B', fontSize: 12, marginTop: 2 },
+  retiredText: { color: RETIRED_TEXT_COLOR, fontWeight: '600' },
+  retiredMeta: { color: '#555A63' },
+  badges: { flexDirection: 'row', alignItems: 'center', gap: 6, marginLeft: 8 },
+  badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 5 },
+  badgeActive: { backgroundColor: 'rgba(46,204,113,0.22)' },
+  badgePaired: { backgroundColor: 'rgba(245,197,24,0.2)' },
+  badgeConsist: { backgroundColor: 'rgba(93,173,226,0.22)' },
+  badgeRetired: { backgroundColor: 'rgba(149,165,166,0.16)' },
+  badgeText: { color: '#fff', fontSize: 11, fontWeight: '700' },
+  badgeRetiredText: { color: '#95A5A6' },
+});

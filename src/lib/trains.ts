@@ -33,12 +33,19 @@ export interface VisibilityFilter {
   ghosts: boolean;
   revenue: boolean;
   nonRevenue: boolean;
+  /**
+   * "Notable only": when set, ONLY trains whose cab label is in this set are
+   * visible (the cabs that currently carry an assigned notable unit) — every
+   * other train is hidden, on top of the class flags above. Absent/null = off.
+   */
+  onlyCabs?: ReadonlySet<string> | null;
 }
 
 export const ALL_VISIBLE: VisibilityFilter = { ghosts: true, revenue: true, nonRevenue: true };
 
 /** Whether a train passes the current visibility filter (markers + trails). */
 export function trainVisible(t: Train, f: VisibilityFilter): boolean {
+  if (f.onlyCabs && !(t.cab && f.onlyCabs.has(t.cab))) return false;
   if (t.isGhost && !f.ghosts) return false;
   return t.isNonRevenue ? f.nonRevenue : f.revenue;
 }

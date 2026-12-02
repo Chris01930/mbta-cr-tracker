@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { FlatList, Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { useStore } from '../state/store';
+import { notableCabs, useStore } from '../state/store';
 import { routeColor, routeShort } from '../constants/routes';
 import { trainTitle } from '../lib/trains';
 import { buildRoster, filterRoster, rosterCounts, type RosterFilter } from '../lib/roster';
@@ -18,13 +18,19 @@ export function RosterSheet({ visible, onClose }: { visible: boolean; onClose: (
   const playbackDay = useStore((s) => s.playbackDay);
   const selectKey = useStore((s) => s.selectKey);
   const setPlaybackIndex = useStore((s) => s.setPlaybackIndex);
+  const notableOnly = useStore((s) => s.notableOnly);
+  const heritage = useStore((s) => s.heritage);
   const [filter, setFilter] = useState<RosterFilter>('all');
 
   // Source: whole archived day in history, else the live session's frames + now.
   const roster = useMemo(() => {
-    if (mode === 'playback') return buildRoster(playbackDay?.frames ?? []);
-    return buildRoster(liveFrames, liveTrains);
-  }, [mode, playbackDay, liveFrames, liveTrains]);
+    const all =
+      mode === 'playback' ? buildRoster(playbackDay?.frames ?? []) : buildRoster(liveFrames, liveTrains);
+    // "Notable only" hides every train not carrying an assigned unit here too.
+    if (!notableOnly) return all;
+    const cabs = notableCabs(heritage);
+    return all.filter((r) => !!r.train.cab && cabs.has(r.train.cab));
+  }, [mode, playbackDay, liveFrames, liveTrains, notableOnly, heritage]);
 
   const counts = useMemo(() => rosterCounts(roster), [roster]);
   const rows = useMemo(() => filterRoster(roster, filter), [roster, filter]);
@@ -50,6 +56,7 @@ export function RosterSheet({ visible, onClose }: { visible: boolean; onClose: (
               <Text style={styles.title}>Trains</Text>
               <Text style={styles.subtitle}>
                 {mode === 'playback' ? 'Archived day' : 'Live session'} · {counts.all} total
+                {notableOnly ? ' · notable only' : ''}
               </Text>
             </View>
             <TouchableOpacity onPress={onClose}>

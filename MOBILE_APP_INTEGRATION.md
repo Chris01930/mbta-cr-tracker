@@ -50,13 +50,20 @@ copy; fall back to baked-in defaults if unreachable. It carries:
   is hidden from the default /routes listing), and config updates propagate
   in minutes instead of app-store review cycles. Render unknown route ids
   gracefully (fallback color + raw id as label).
-- `endpoints` — frames base URL and MBTA API base. **Derive every MBTA URL
-  (stream, vehicle polling, predictions, schedules, trips) from
-  `endpoints.mbta_api`** rather than hardcoding the host, so moving clients
-  behind a server-side proxy later is a config edit with no app release.
-- `mbta_keys` — per-app streaming keys; see the streaming section below.
+- `endpoints` — frames base URL and MBTA API base.
 - `live` / `trails` — the tuning constants described elsewhere in this doc,
   so behavior changes don't require app updates either.
+- `cab_cars` (schema v4) — the authoritative control cab car roster
+  (curated fleet list, verified against 140 days of archive):
+  `labels` (97 cabs: CTC-4 1700-1724, CTC-5 1800-1870, plus 1634 — a single-level Comet cab reported retired mid-2025 but observed back in service Aug-Sep 2026), `retired`
+  (labels to gray out or hide in pickers), and `details` (per-cab
+  `model` and `mfg` for display). **Populate cab-car pickers (pairing
+  UI etc.) from `labels` instead of any static list**; keep free-text
+  entry as the escape hatch — the live feed occasionally carries labels
+  outside this roster (locomotive-registered sets such as CapeFLYER's
+  1033 and HSP46 20xx units, notable units running as their own label,
+  and rare oddities — e.g. work locomotive 9619 led one revenue Beverly short-turn as the registered vehicle in Nov 2026).
+- `endpoints.lastseen` (schema v4) — URL of the last-seen feed below.
 - `heritage_units` — the heritage roster as objects: `unit` (road number,
   the pairing key), `model` (locomotive model designation — **config is the
   authoritative source for model numbers; do not hardcode them in the app**),
@@ -154,29 +161,10 @@ them by id), then `add` / `update` / `remove` with single resources. Only
 one not in your cache, lazily `GET /trips/{id}` (keyless OK) for
 name/headsign, and cache it.
 
-**Keys are delivered by config, never compiled in.** `config.json` carries an
-`mbta_keys` block with one key per app (the MBTA's one-key-per-app policy):
-
-```jsonc
-"mbta_keys": {
-  "web_stream":    "<the web page's key>",
-  "mobile_stream": "<the mobile app's key>"   // approved 2026-07-23
-}
-```
-
-The mobile app reads **only** `mbta_keys.mobile_stream` and treats it as the
-sole source of truth:
-
-- Non-empty → enable the SSE streaming path.
-- Empty, absent, or whitespace → the keyless 60 s polling path, unchanged.
-
-Never bundle the key in the binary or commit it to the repo (this includes the
-vendored fallback copy of config.json — strip `mbta_keys` when refreshing it,
-so an offline launch degrades to polling). Rotation and revocation are a config
-redeploy that propagates within the config's `max-age` (300 s); switching
-streaming off remotely is just removing the value. Because the file is public,
-the key is a rate-limit token rather than a secret — don't log it, and keep it
-out of error messages and crash reports.
+Web app's key is embedded in the page (dedicated, rotatable key named for
+the site). For the mobile app, **request a separate key per the MBTA's
+one-key-per-app policy** at https://api-v3.mbta.com/portal (human approval,
+may take days — build the polling path first).
 
 Fallback watchdog (mirror the web app): if no stream data for >60 s, issue
 one REST poll; check every 15 s. Surface a heartbeat UI: green =
@@ -293,6 +281,65 @@ in-memory frame snapshots committed ~1/min for scrub/trails (cap history,
 web uses 600 frames) → archive never re-fetched unless the user explicitly
 reloads/changes date.
 
+## Last-seen feed (lastseen.json)
+
+```
+GET https://trains.chrisnewell.net/lastseen.json   (Cache-Control: max-age=60)
+```
+
+Maintained by the backend poller every minute: the last known report of
+EVERY labeled vehicle in the feed — the config cab roster, plus
+locomotive-registered sets and anything new that appears (so lookups for
+unrostered labels work too). Entries persist across
+dark periods and overnight — that is the point: open the app and see
+when/where a cab (and therefore its paired unit) was last observed, even
+if it has been dark for days.
+
+```jsonc
+{
+  "schema_version": 1,
+  "updated": "2026-12-01T18:40:12-05:00",   // last file write (Eastern)
+  "cabs": {
+    "1704": {
+      "time": "2026-12-01T18:39:58-05:00",  // vehicle updated_at (Eastern)
+      "lat": 42.60952, "lon": -70.66151,
+      "route": "CR-Newburyport",
+      "train": "58", "dest": "North Station",   // may be null / stale (zombie)
+      "direction": "inbound",       // from train-number parity, falling back
+                                    // to direction_id; null if neither known
+      "status": "IN_TRANSIT_TO",
+      "prior_station": "Gloucester",  // the previous next_station, carried
+                                      // over when next_station changes —
+                                      // correct across terminal turns too
+      "next_station": "West Gloucester"
+    }
+  }
+}
+```
+
+Client guidance:
+- Fetch on demand (unit/cab detail views, a "last seen" roster screen);
+  honor the 60 s cache. A cab absent from `cabs` has never been observed
+  since the feed began.
+- Live-aware display rule (unit picker / notable-units roster and unit
+  or cab detail views): when the entity's cab IS present in current live
+  data, render the live state as usual — lastseen is the FALLBACK shown
+  whenever the cab is not live (not reporting, or the app is in
+  archive/browse mode). Roster rows use a compact line, timestamp in
+  M/D/YYYY h:mma: "Last seen 12/1 9:47pm · between <prior_station> and
+  <next_station>" (degrade to "near <next_station>" when prior is null;
+  "never observed" when the cab has no entry; unpaired units keep the
+  no-pairing state). Detail views show the fuller record — route, train,
+  direction, both stations — with a tap to center the map on the stored
+  lat/lon.
+- Display age prominently ("4 h ago", "6 d ago") — a stale time IS the
+  information (dark consist).
+- trust ordering: `time`/`lat`/`lon` are sensor truth keyed to the
+  physical cab, accurate even when a unit pairing or the trip identity is
+  stale; `train`/`dest`/`direction` inherit zombie-trip wrongness.
+- `prior_station`/`next_station` are null until the backend has watched
+  the cab move (prior needs one station-to-station transition).
+
 ## Feed behaviors & data-quality taxonomy (empirical, July 2026)
 
 Findings from continuous 1-minute archiving; design clients around them.
@@ -332,7 +379,8 @@ Train numbers (trip `name`) encode direction, line, and service day:
   branch · 2xx Haverhill · 3xx Lowell · 4xx Fitchburg · 5xx Worcester ·
   6xx Needham · 7xx Franklin · 8xx Providence · 9xx Stoughton ·
   1000-1049 Kingston · 1050-1099 Greenbush · 16xx Fairmount ·
-  19xx / 20xx New Bedford branches · 99xx CapeFLYER.
+  19xx / 20xx New Bedford branches · 49xx CapeFLYER
+  (weekday base — observed 99xx numbers are its weekend +5000 form).
 - **Weekend = weekday number + 5000** (5xxx-7xxx bands map block-for-block).
 
 Use for display enrichment (branch identification when headsign is
@@ -363,3 +411,5 @@ numbers per day.
   heritage unit goes active (its assigned cab appears in the live feed).
 - Day files >07-16 are 1-minute; a native app could stream-parse the JSON
   for faster first paint on cellular.
+- If the MBTA key for streaming is not yet approved, ship polling-only and
+  hot-enable streaming later via remote config.

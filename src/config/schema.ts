@@ -33,10 +33,21 @@ export interface RawHeritageUnit {
   owner?: string; // reporting mark, e.g. RSTX (lease power)
 }
 
+/**
+ * Control cab car roster (schema v4). `labels` is the authoritative picker
+ * list; `retired` are labels to gray out; `details` carries per-cab display
+ * info. All three are optional per entry — a label without details still lists.
+ */
+export interface RawCabCars {
+  labels?: unknown;
+  retired?: unknown;
+  details?: Record<string, { model?: string; mfg?: string } | undefined>;
+}
+
 export interface RawConfig {
   schema_version: number;
   updated?: string;
-  endpoints: { frames_base: string; mbta_api: string; icons_base?: string };
+  endpoints: { frames_base: string; mbta_api: string; icons_base?: string; lastseen?: string };
   routes: RawRoute[];
   live: {
     poll_interval_sec: number;
@@ -52,6 +63,8 @@ export interface RawConfig {
     break_on_route_change: boolean;
   };
   heritage_units: RawHeritageUnit[];
+  /** Control cab car roster (schema v4). */
+  cab_cars?: RawCabCars;
   /** category id -> display label (schema v3). */
   unit_categories?: Record<string, string>;
   /**
@@ -91,6 +104,18 @@ export interface HeritageUnitInfo {
   owner?: string;
 }
 
+/** A control cab car from the config roster (`cab_cars`). */
+export interface CabCarInfo {
+  /** Cab car number / vehicle label, e.g. "1712". */
+  cab: string;
+  /** Model designation ("CTC-4"), or '' when the config has no details. */
+  model: string;
+  /** Manufacturer ("Kawasaki"), or '' when unknown. */
+  mfg: string;
+  /** Listed in `cab_cars.retired` — grayed out and sorted last in pickers. */
+  retired: boolean;
+}
+
 export type ConfigSource = 'default' | 'cached' | 'live';
 
 export interface RuntimeConfig {
@@ -107,6 +132,8 @@ export interface RuntimeConfig {
   framesBase: string;
   mbtaApi: string;
   iconsBase: string;
+  /** Last-seen feed URL (`endpoints.lastseen`, schema v4); '' if unknown. */
+  lastSeenUrl: string;
   /**
    * MBTA streaming key for THIS app (`mbta_keys.mobile_stream`), or '' when the
    * config doesn't supply one. Non-empty enables the SSE path; empty keeps the
@@ -131,6 +158,13 @@ export interface RuntimeConfig {
   heritageById: Record<string, HeritageUnitInfo>;
   /** category id -> label, in the server's declared order (drives grouping). */
   unitCategories: Record<string, string>;
+  /**
+   * Cab car roster for pickers, in the server's order with retired cabs moved
+   * to the end. The live feed can carry labels outside it, so this is a picker
+   * list — never a validity check.
+   */
+  cabCars: CabCarInfo[];
+  cabCarByLabel: Record<string, CabCarInfo>;
   attribution: { data: string; map: string };
 }
 
@@ -145,7 +179,7 @@ export interface RuntimeConfig {
  * on a version bump silently stranded every client on the vendored fallback when
  * the server moved to v3 — additive schema changes must never do that again.
  */
-export const SUPPORTED_SCHEMA_VERSION = 3;
+export const SUPPORTED_SCHEMA_VERSION = 4;
 
 // Ultimate safety-net scalars, used only if a (malformed) config omits them and
 // no fallback is supplied. Route/color/model/icon values NEVER come from here —
@@ -194,6 +228,34 @@ export function validateRawConfig(value: unknown): RawConfig {
 }
 
 /**
+ * Normalize `cab_cars` into the picker roster. Lenient by design: a malformed
+ * block yields null (caller falls back) instead of rejecting the whole config,
+ * and non-string labels are coerced or skipped individually.
+ */
+function normalizeCabCars(raw: RawCabCars | undefined): CabCarInfo[] | null {
+  if (!raw || !Array.isArray(raw.labels)) return null;
+  const retired = new Set((Array.isArray(raw.retired) ? raw.retired : []).map((l) => String(l)));
+  const details = raw.details && typeof raw.details === 'object' ? raw.details : {};
+  const seen = new Set<string>();
+  const cars: CabCarInfo[] = [];
+  for (const entry of raw.labels) {
+    if (typeof entry !== 'string' && typeof entry !== 'number') continue;
+    const cab = String(entry).trim();
+    if (!cab || seen.has(cab)) continue;
+    seen.add(cab);
+    const d = details[cab];
+    cars.push({
+      cab,
+      model: typeof d?.model === 'string' ? d.model : '',
+      mfg: typeof d?.mfg === 'string' ? d.mfg : '',
+      retired: retired.has(cab),
+    });
+  }
+  // Stable partition: in-service cabs keep the server's order, retired go last.
+  return [...cars.filter((c) => !c.retired), ...cars.filter((c) => c.retired)];
+}
+
+/**
  * Convert a validated RawConfig into the normalized RuntimeConfig. `fallback`
  * (usually DEFAULT_CONFIG) fills soft-missing scalar sub-objects; omit it when
  * normalizing the vendored default itself (it's complete).
@@ -229,6 +291,12 @@ export function normalizeConfig(raw: RawConfig, source: ConfigSource, fallback?:
   const heritageById: Record<string, HeritageUnitInfo> = {};
   for (const h of heritageUnits) heritageById[h.unit] = h;
 
+  // A pre-v4 config (e.g. an old cached copy) has no cab_cars: keep the
+  // fallback's roster so the picker is never empty.
+  const cabCars = normalizeCabCars(raw.cab_cars) ?? fallback?.cabCars ?? [];
+  const cabCarByLabel: Record<string, CabCarInfo> = {};
+  for (const c of cabCars) cabCarByLabel[c.cab] = c;
+
   const live = raw.live ?? {};
   const trails = raw.trails ?? {};
   const sec = (v: number | undefined, def: number) => (typeof v === 'number' ? v * 1000 : def);
@@ -247,6 +315,10 @@ export function normalizeConfig(raw: RawConfig, source: ConfigSource, fallback?:
     framesBase: raw.endpoints.frames_base,
     mbtaApi: raw.endpoints.mbta_api,
     iconsBase: raw.endpoints.icons_base ?? fallback?.iconsBase ?? '',
+    lastSeenUrl:
+      typeof raw.endpoints.lastseen === 'string' && raw.endpoints.lastseen.trim()
+        ? raw.endpoints.lastseen
+        : (fallback?.lastSeenUrl ?? ''),
     // No fallback chain: a config that omits the key is explicitly saying
     // "poll", and must be able to switch streaming back off remotely.
     mobileStreamKey: typeof raw.mbta_keys?.mobile_stream === 'string' ? raw.mbta_keys.mobile_stream.trim() : '',
@@ -267,6 +339,8 @@ export function normalizeConfig(raw: RawConfig, source: ConfigSource, fallback?:
     heritageUnits,
     heritageById,
     unitCategories,
+    cabCars,
+    cabCarByLabel,
     attribution: {
       data: raw.attribution?.data ?? fallback?.attribution.data ?? '',
       map: raw.attribution?.map ?? fallback?.attribution.map ?? '',

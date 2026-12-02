@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { useDisplayedTrains, useStore } from '../state/store';
+import { useDisplayedTrains, useStore, notableCabs } from '../state/store';
 import { dedupeTrains } from '../lib/trains';
 import { agoLabel } from '../lib/time';
 import { heartbeatColor, heartbeatLabel } from '../lib/format';
@@ -28,9 +28,18 @@ export function HeartbeatBar({
   const heartbeat = useStore((s) => s.heartbeat);
   const lastDataMs = useStore((s) => s.lastDataMs);
   const exitToLive = useStore((s) => s.exitToLive);
-  const darkCount = useStore((s) => s.notTracking.length);
+  // "Notable only" hides every other train, so the count follows it and the
+  // "not tracking" badge (always about other, unidentified trains) steps aside.
+  const notableOnly = useStore((s) => s.notableOnly);
+  const heritage = useStore((s) => s.heritage);
+  const darkCount = useStore((s) => (s.notableOnly ? 0 : s.notTracking.length));
   const trains = useDisplayedTrains();
-  const count = useMemo(() => dedupeTrains(trains).length, [trains]);
+  const count = useMemo(() => {
+    const all = dedupeTrains(trains);
+    if (!notableOnly) return all.length;
+    const cabs = notableCabs(heritage);
+    return all.filter((t) => !!t.cab && cabs.has(t.cab)).length;
+  }, [trains, notableOnly, heritage]);
   const [, tick] = useState(0);
 
   // Re-render every second so the "Xs ago" ticker stays live.
@@ -80,7 +89,7 @@ export function HeartbeatBar({
             heartbeat dot still conveys feed health. */}
         {darkCount === 0 && (
           <Text style={styles.meta} numberOfLines={1}>
-            {count} train{count === 1 ? '' : 's'}
+            {notableOnly ? `${count} notable` : `${count} train${count === 1 ? '' : 's'}`}
             {lastDataMs != null ? ` · ${agoLabel(lastDataMs)}` : ''}
           </Text>
         )}

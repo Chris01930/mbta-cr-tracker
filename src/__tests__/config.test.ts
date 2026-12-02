@@ -54,7 +54,7 @@ describe('heritage roster: config is authoritative', () => {
   test('models come only from config (old hardcoded names are gone)', () => {
     // 1030 was previously mislabeled "HSP46 1030"; config says F40PH-3C.
     expect(heritageInfo('1030')?.model).toBe('F40PH-3C');
-    expect(heritageName('1030')).toBe('Boston & Maine 1030');
+    expect(heritageName('1030')).toBe('Boston & Maine Minuteman 1030');
   });
 
   test('a new unit from config appears end-to-end with zero code changes', async () => {

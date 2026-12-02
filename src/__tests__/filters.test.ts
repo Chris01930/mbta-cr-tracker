@@ -1,6 +1,7 @@
 /// <reference types="jest" />
 import { buildTrails, type TrailsTuning } from '../lib/trails';
 import { ALL_VISIBLE, trainVisible, type VisibilityFilter } from '../lib/trains';
+import { notableCabs, useStore } from '../state/store';
 import type { Frame, Train } from '../types';
 
 const CFG: TrailsTuning = { gapBreakMin: 15, maxImpliedMph: 90, maxHopMi: 7, breakOnRouteChange: true };
@@ -98,5 +99,57 @@ describe('buildTrails honors the visibility filter', () => {
   test('hiding revenue drops that train’s trail', () => {
     const f: VisibilityFilter = { ghosts: true, revenue: false, nonRevenue: true };
     expect(buildTrails(frames, CFG, f).features).toHaveLength(1);
+  });
+});
+
+describe('"Notable only": show only cabs carrying an assigned unit', () => {
+  const paired = train({ cab: '1800' });
+  const other = train({ cab: '1714' });
+  const ghost = train({ cab: null, vid: '1934', isGhost: true });
+  // heritage is unit -> cab; 1060 rides cab 1800.
+  const onlyCabs = notableCabs({ '1060': '1800' });
+
+  test('hides every train whose cab has no assigned unit, ghosts included', () => {
+    const f: VisibilityFilter = { ...ALL_VISIBLE, onlyCabs };
+    expect(trainVisible(paired, f)).toBe(true);
+    expect(trainVisible(other, f)).toBe(false);
+    expect(trainVisible(ghost, f)).toBe(false);
+  });
+
+  test('off (null / absent) changes nothing', () => {
+    expect(trainVisible(other, { ...ALL_VISIBLE, onlyCabs: null })).toBe(true);
+    expect(trainVisible(other, ALL_VISIBLE)).toBe(true);
+  });
+
+  test('composes with the class toggles rather than overriding them', () => {
+    const f: VisibilityFilter = { ghosts: true, revenue: false, nonRevenue: true, onlyCabs };
+    expect(trainVisible(paired, f)).toBe(false); // a revenue train, revenue hidden
+  });
+
+  test('no units assigned -> nothing is shown', () => {
+    const f: VisibilityFilter = { ...ALL_VISIBLE, onlyCabs: notableCabs({}) };
+    expect(trainVisible(paired, f)).toBe(false);
+  });
+
+  test('applies to trails (live session and history share buildTrails)', () => {
+    const frames: Frame[] = [
+      { key: '1', time: '2026-12-01T10:00:00-05:00', trains: [train({ cab: '1800', upd: '2026-12-01T10:00:00-05:00' }), train({ cab: '1714', upd: '2026-12-01T10:00:00-05:00' })] },
+      { key: '2', time: '2026-12-01T10:01:00-05:00', trains: [train({ cab: '1800', lat: 42.605, upd: '2026-12-01T10:01:00-05:00' }), train({ cab: '1714', lat: 42.605, upd: '2026-12-01T10:01:00-05:00' })] },
+    ];
+    expect(buildTrails(frames, CFG, ALL_VISIBLE).features).toHaveLength(2);
+    expect(buildTrails(frames, CFG, { ...ALL_VISIBLE, onlyCabs }).features).toHaveLength(1);
+  });
+
+  test('the toggle is off by default, flips, and drops a selection it would hide', () => {
+    useStore.setState({ notableOnly: false, heritage: { '1060': '1800' }, selectedKey: 'cab:1714', inspectStage: 2 });
+    useStore.getState().toggleNotableOnly();
+    expect(useStore.getState()).toMatchObject({ notableOnly: true, selectedKey: null, inspectStage: 0 });
+
+    // A selected notable train survives the switch.
+    useStore.setState({ notableOnly: false, selectedKey: 'cab:1800', inspectStage: 2 });
+    useStore.getState().toggleNotableOnly();
+    expect(useStore.getState()).toMatchObject({ notableOnly: true, selectedKey: 'cab:1800', inspectStage: 2 });
+    useStore.getState().toggleNotableOnly();
+    expect(useStore.getState().notableOnly).toBe(false);
   });
 });

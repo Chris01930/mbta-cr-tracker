@@ -13,6 +13,9 @@ import { useClassPresence, useStore } from '../state/store';
  * and reappear the instant a qualifying train arrives (live) or an archive day
  * that has them is loaded. Revenue is always shown. Hiding the row is purely
  * visibility: the underlying filter state, parsing, and rendering are untouched.
+ *
+ * "Notable only" is the odd one out: off by default, and when on it shows ONLY
+ * the trains whose cab has a notable unit assigned.
  */
 export function LayerToggles() {
   const showTrails = useStore((s) => s.showTrails);
@@ -27,6 +30,8 @@ export function LayerToggles() {
   const toggleRevenue = useStore((s) => s.toggleRevenue);
   const toggleNonRevenue = useStore((s) => s.toggleNonRevenue);
   const toggleGhosts = useStore((s) => s.toggleGhosts);
+  const notableOnly = useStore((s) => s.notableOnly);
+  const toggleNotableOnly = useStore((s) => s.toggleNotableOnly);
 
   const present = useClassPresence();
 
@@ -51,6 +56,10 @@ export function LayerToggles() {
           <Toggle label="Ghosts" on={showGhosts} onPress={toggleGhosts} />
         </>
       )}
+      {/* Hides every train that isn't carrying an assigned notable unit —
+          markers and trails, live and in history. */}
+      <View style={styles.groupDivider} />
+      <Toggle label="Notable only" on={notableOnly} onPress={toggleNotableOnly} />
     </View>
   );
 }

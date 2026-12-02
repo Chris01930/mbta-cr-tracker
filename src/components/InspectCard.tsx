@@ -9,6 +9,7 @@ import { markIconFailed, useUsableIconUrl } from '../lib/iconFallback';
 import { findByKey, mphLabel, prettyStatus } from '../lib/format';
 import { trainKey, trainTitle } from '../lib/trains';
 import { formatClock } from '../lib/time';
+import { CabLastReport } from './LastSeen';
 
 /**
  * Bottom inspect card driven by the per-train tap cycle:
@@ -28,6 +29,7 @@ export function InspectCard() {
   const designations = useStore((s) => s.designations);
   const assignedAt = useStore((s) => s.assignedAt);
   const setPrimaryUnit = useStore((s) => s.setPrimaryUnit);
+  const focusMap = useStore((s) => s.focusMap);
   const predictions = useStore((s) => s.predictions);
   const predictionsAsOf = useStore((s) => s.predictionsAsOf);
   const loading = useStore((s) => s.predictionsLoading);
@@ -159,6 +161,14 @@ export function InspectCard() {
           </View>
         )}
       </TouchableOpacity>
+
+      {/* Browsing the archive, this card shows a past frame — so also say where
+          the cab last reported for real. (Renders nothing in live mode: a cab
+          on the live map is live by definition.) Outside the tappable area so
+          its own button doesn't advance the card. */}
+      {stage >= 2 && mode === 'playback' && train.cab && (
+        <CabLastReport cab={train.cab} onCenter={focusMap} />
+      )}
 
       {/* Stage 3: next stops (outside the tappable area so the list can scroll) */}
       {stage >= 3 && (

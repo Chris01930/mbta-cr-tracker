@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useMemo } from 'react';
 import { create } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
 import { CONFIG } from '../config';
@@ -7,6 +8,7 @@ import type { PredictionRow } from '../api/mbta';
 import { plottableTrains } from '../api/frames';
 import { presentTrainClasses, type ClassPresence } from '../lib/roster';
 import type { DarkTrip } from '../lib/notTracking';
+import type { VisibilityFilter } from '../lib/trains';
 import type { DayFrames, Frame, HeartbeatState, Train } from '../types';
 import {
   assignOutcome,
@@ -86,6 +88,10 @@ interface AppState {
   selectedKey: string | null;
   inspectStage: number;
 
+  // One-shot request to center the map (e.g. on a cab's last-seen position).
+  // `seq` makes repeat requests for the same spot distinct.
+  mapFocus: MapFocus | null;
+
   // Predictions (explicit refresh only)
   predictions: Record<string, PredictionRow[]>; // by tripId
   predictionsAsOf: number | null;
@@ -103,6 +109,9 @@ interface AppState {
   showGhosts: boolean; // ghost (no-cab) vehicles
   showRevenue: boolean; // in-service (revenue) trains
   showNonRevenue: boolean; // deadhead / non-revenue trains
+  // Show ONLY trains carrying an assigned notable unit (hides everything else,
+  // live and in history). Off by default.
+  notableOnly: boolean;
 
   // Actions
   hydrateHeritage: () => Promise<void>;
@@ -123,6 +132,9 @@ interface AppState {
   markStale: () => void;
   selectKey: (key: string | null) => void;
   cycleInspect: (key: string) => void;
+  /** Center the map on a coordinate and drop a labeled pin there. */
+  focusMap: (lat: number, lon: number, label: string) => void;
+  clearMapFocus: () => void;
   setPredictions: (rows: Record<string, PredictionRow[]>) => void;
   setPredictionsLoading: (loading: boolean) => void;
   setNotTracking: (rows: DarkTrip[]) => void;
@@ -151,7 +163,16 @@ interface AppState {
   toggleGhosts: () => void;
   toggleRevenue: () => void;
   toggleNonRevenue: () => void;
+  toggleNotableOnly: () => void;
   hydrateLayerPrefs: () => Promise<void>;
+}
+
+export interface MapFocus {
+  lat: number;
+  lon: number;
+  /** Short pin caption, e.g. "Cab 1704 · last seen". */
+  label: string;
+  seq: number;
 }
 
 /** Outcome of a designation edit; 'blocked' never mutates state. */
@@ -161,7 +182,7 @@ export type DesignationResult =
 
 type LayerPrefs = Pick<
   AppState,
-  'showTrails' | 'showRoutes' | 'showStations' | 'showGhosts' | 'showRevenue' | 'showNonRevenue'
+  'showTrails' | 'showRoutes' | 'showStations' | 'showGhosts' | 'showRevenue' | 'showNonRevenue' | 'notableOnly'
 >;
 
 const DEFAULT_LAYER_PREFS: LayerPrefs = {
@@ -171,6 +192,7 @@ const DEFAULT_LAYER_PREFS: LayerPrefs = {
   showGhosts: true,
   showRevenue: true,
   showNonRevenue: true,
+  notableOnly: false,
 };
 
 /** Capacity a cab falls back to once its designation is removed. */
@@ -216,6 +238,7 @@ function persistLayerPrefs(s: AppState): void {
     showGhosts: s.showGhosts,
     showRevenue: s.showRevenue,
     showNonRevenue: s.showNonRevenue,
+    notableOnly: s.notableOnly,
   };
   void AsyncStorage.setItem(LAYER_PREFS_KEY, JSON.stringify(prefs));
 }
@@ -238,6 +261,7 @@ export const useStore = create<AppState>((set, get) => ({
   seeded: false,
   selectedKey: null,
   inspectStage: 0,
+  mapFocus: null,
   predictions: {},
   predictionsAsOf: null,
   predictionsLoading: false,
@@ -366,6 +390,10 @@ export const useStore = create<AppState>((set, get) => ({
       return { inspectStage: next };
     }),
 
+  focusMap: (lat, lon, label) =>
+    set((s) => ({ mapFocus: { lat, lon, label, seq: (s.mapFocus?.seq ?? 0) + 1 } })),
+  clearMapFocus: () => set({ mapFocus: null }),
+
   setPredictions: (rows) => set({ predictions: rows, predictionsAsOf: Date.now(), predictionsLoading: false }),
   setPredictionsLoading: (loading) => set({ predictionsLoading: loading }),
   setNotTracking: (rows) => set({ notTracking: rows }),
@@ -489,6 +517,19 @@ export const useStore = create<AppState>((set, get) => ({
     persistLayerPrefs(get());
   },
 
+  toggleNotableOnly: () => {
+    set((s) => {
+      const notableOnly = !s.notableOnly;
+      // Turning it on hides every other train — don't leave the inspect card
+      // open on one that just disappeared from the map.
+      const selectedCab = s.selectedKey?.startsWith('cab:') ? s.selectedKey.slice(4) : null;
+      const hidesSelection =
+        notableOnly && !!s.selectedKey && !(selectedCab && Object.values(s.heritage).includes(selectedCab));
+      return hidesSelection ? { notableOnly, selectedKey: null, inspectStage: 0 } : { notableOnly };
+    });
+    persistLayerPrefs(get());
+  },
+
   hydrateLayerPrefs: async () => {
     try {
       const raw = await AsyncStorage.getItem(LAYER_PREFS_KEY);
@@ -501,6 +542,7 @@ export const useStore = create<AppState>((set, get) => ({
         showGhosts: p.showGhosts ?? DEFAULT_LAYER_PREFS.showGhosts,
         showRevenue: p.showRevenue ?? DEFAULT_LAYER_PREFS.showRevenue,
         showNonRevenue: p.showNonRevenue ?? DEFAULT_LAYER_PREFS.showNonRevenue,
+        notableOnly: p.notableOnly ?? DEFAULT_LAYER_PREFS.notableOnly,
       });
     } catch {
       // ignore corrupt prefs — defaults stand
@@ -522,6 +564,27 @@ export function unitsByCab(heritage: HeritagePairs): Record<string, string[]> {
   }
   for (const list of Object.values(out)) list.sort((a, b) => a.localeCompare(b));
   return out;
+}
+
+/** The cabs that currently carry at least one assigned notable unit. */
+export function notableCabs(heritage: HeritagePairs): Set<string> {
+  return new Set(Object.values(heritage));
+}
+
+/**
+ * The shared train-visibility filter (markers, trails, counts): the class
+ * toggles, plus the notable-cab restriction when "Notable only" is on.
+ */
+export function useVisibilityFilter(): VisibilityFilter {
+  const ghosts = useStore((s) => s.showGhosts);
+  const revenue = useStore((s) => s.showRevenue);
+  const nonRevenue = useStore((s) => s.showNonRevenue);
+  const notableOnly = useStore((s) => s.notableOnly);
+  const heritage = useStore((s) => s.heritage);
+  return useMemo(
+    () => ({ ghosts, revenue, nonRevenue, onlyCabs: notableOnly ? notableCabs(heritage) : null }),
+    [ghosts, revenue, nonRevenue, notableOnly, heritage],
+  );
 }
 
 /** The units on a cab in assignment order, primary first. */

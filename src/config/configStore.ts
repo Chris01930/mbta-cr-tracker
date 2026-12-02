@@ -46,9 +46,8 @@ export const useConfigStore = create<ConfigState>((set, get) => ({
   refresh: async () => {
     try {
       const res = await fetch(CONFIG_URL, {
-        // config.json is served without Cache-Control, so iOS's URL cache applies
-        // heuristic freshness (~10% of its age) and can satisfy this fetch from a
-        // stale local copy for days. `no-cache` forces revalidation (ETag 304).
+        // `no-cache` forces revalidation (ETag 304) so a launch never applies a
+        // stale local copy — config changes (new cabs, units) should land at once.
         headers: { Accept: 'application/json', 'Cache-Control': 'no-cache' },
       });
       if (!res.ok) return; // keep current
