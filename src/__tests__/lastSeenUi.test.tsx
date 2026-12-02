@@ -8,7 +8,7 @@ import { useConfigStore } from '../config/configStore';
 import { normalizeConfig, validateRawConfig } from '../config/schema';
 import vendored from '../config/config.default.json';
 import { CabRosterRow, RETIRED_TEXT_COLOR } from '../components/CabRosterRow';
-import { CabLastReport, CabLastSeenLine, UnitStatusLine } from '../components/LastSeen';
+import { CabLastReport, CabLastSeenLine, CabStatusLine, UnitStatusLine } from '../components/LastSeen';
 import { parseLastSeen } from '../lib/lastSeen';
 import { resetLastSeenStore, useLastSeenStore } from '../state/lastSeenStore';
 import { useStore } from '../state/store';
@@ -238,5 +238,28 @@ describe('map focus request', () => {
 
     useStore.getState().clearMapFocus();
     expect(useStore.getState().mapFocus).toBeNull();
+  });
+});
+
+describe('Cabs tab rows (any cab, paired or not)', () => {
+  const car = DEFAULT_CONFIG.cabCarByLabel['1800'];
+
+  test('a cab that is not live shows its last-seen line under the model', () => {
+    const r = render(<CabRosterRow car={car} footer={<CabStatusLine cab="1800" />} onPress={() => {}} />);
+    expect(texts(r)).toEqual(
+      expect.arrayContaining(['Cab 1800', 'Last seen 12/1 10:28pm · between Salem and Beverly']),
+    );
+  });
+
+  test('a live cab shows the live line instead', () => {
+    useStore.setState({ trains: [train('1800')] });
+    const r = render(<CabRosterRow car={car} footer={<CabStatusLine cab="1800" />} onPress={() => {}} />);
+    expect(texts(r).some((t) => t.startsWith('◉ '))).toBe(true);
+    expect(r.root.findAllByProps({ testID: 'last-seen-line' })).toHaveLength(0);
+  });
+
+  test('a roster cab the feed has never reported says so', () => {
+    const r = render(<CabStatusLine cab="1799" />);
+    expect(texts(r)).toEqual(['Never observed']);
   });
 });

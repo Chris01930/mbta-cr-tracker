@@ -15,7 +15,7 @@ import {
 import { routeShort } from '../constants/routes';
 import { groupUnitsByCategory, unitCategoryLine } from '../constants/heritage';
 import { markIconFailed, useUsableIconUrl } from '../lib/iconFallback';
-import type { HeritageUnitInfo } from '../config/schema';
+import type { CabCarInfo, HeritageUnitInfo } from '../config/schema';
 import { useConfigStore } from '../config/configStore';
 import { unitsByCab, useDisplayedTrains, useStore } from '../state/store';
 import {
@@ -33,7 +33,7 @@ import { cabPickerRows } from '../lib/cabCars';
 import { liveTrainForCab } from '../lib/lastSeen';
 import { useEnsureLastSeen } from '../hooks/useLastSeen';
 import { CabRosterRow } from './CabRosterRow';
-import { CabLastReport, CabLastSeenLine, LiveLocationLine, UnitStatusLine } from './LastSeen';
+import { CabLastReport, CabLastSeenLine, CabStatusLine, LiveLocationLine, UnitStatusLine } from './LastSeen';
 
 /**
  * Notable units and consist designations — the two halves of "what locomotive
@@ -45,6 +45,10 @@ import { CabLastReport, CabLastSeenLine, LiveLocationLine, UnitStatusLine } from
  * roster doesn't list), so a unit can be assigned from a spotting report even
  * when its cab isn't running. We NEVER auto-match a label to a unit.
  *
+ * Cabs tab: look up ANY cab — the config roster, searchable, plus free text for
+ * labels outside it — and see where it is now or where it last reported. This
+ * works whether or not a unit is paired or the consist is marked.
+ *
  * Each unit row carries a live-aware status line: live when its paired cab is
  * in the current live data, otherwise the cab's last report from the backend's
  * last-seen feed. Tapping a row opens the unit's detail with the fuller record.
@@ -55,7 +59,7 @@ import { CabLastReport, CabLastSeenLine, LiveLocationLine, UnitStatusLine } from
  * assign flow can create one inline when a second unit needs somewhere to go.
  */
 type AssignTab = 'active' | 'all';
-type SheetView = 'units' | 'consists';
+type SheetView = 'units' | 'consists' | 'cabs';
 /** What the cab picker is currently choosing a cab FOR. */
 type Picking = { mode: 'assign'; unit: string } | { mode: 'designate' } | null;
 
@@ -85,15 +89,18 @@ export function HeritageSheet({ visible, onClose }: { visible: boolean; onClose:
         .join(','),
     [heritage, mode, liveTrains],
   );
-  useEnsureLastSeen(visible, offlinePairedCabs);
-
   const [view, setView] = useState<SheetView>('units');
+  useEnsureLastSeen(visible, `${view}|${offlinePairedCabs}`);
+
   // When set, the cab picker is open — either to assign a unit or to designate.
   const [picking, setPicking] = useState<Picking>(null);
   // When set, we're editing that cab's designation (locos / positions / note).
   const [editing, setEditing] = useState<string | null>(null);
   // When set, we're viewing that unit's detail (pairing + live / last report).
   const [detailUnit, setDetailUnit] = useState<string | null>(null);
+  // Cabs tab: the lookup search, and the cab whose detail is open.
+  const [cabSearch, setCabSearch] = useState('');
+  const [detailCab, setDetailCab] = useState<string | null>(null);
   const [tab, setTab] = useState<AssignTab>('active');
   const [search, setSearch] = useState('');
 
@@ -130,6 +137,7 @@ export function HeritageSheet({ visible, onClose }: { visible: boolean; onClose:
   );
 
   const picker = useMemo(() => cabPickerRows(cabCars, search), [cabCars, search]);
+  const cabBrowse = useMemo(() => cabPickerRows(cabCars, cabSearch), [cabCars, cabSearch]);
 
   /** Center the map on a cab's last reported position and get out of the way. */
   const centerOn = useCallback(
@@ -244,7 +252,9 @@ export function HeritageSheet({ visible, onClose }: { visible: boolean; onClose:
       ? `Cab ${editing}`
       : detailUnit
         ? `Unit ${detailUnit}`
-        : view === 'units'
+        : detailCab
+          ? `Cab ${detailCab}`
+          : view === 'units'
         ? 'Notable units'
         : 'Consists';
 
@@ -252,6 +262,7 @@ export function HeritageSheet({ visible, onClose }: { visible: boolean; onClose:
     if (picking) closePicker();
     else if (editing) setEditing(null);
     else if (detailUnit) setDetailUnit(null);
+    else if (detailCab) setDetailCab(null);
     else onClose();
   };
 
@@ -262,14 +273,14 @@ export function HeritageSheet({ visible, onClose }: { visible: boolean; onClose:
           <View style={styles.header}>
             <Text style={styles.title}>{headerTitle}</Text>
             <TouchableOpacity onPress={goBack}>
-              <Text style={styles.close}>{picking || editing || detailUnit ? 'Back' : 'Done'}</Text>
+              <Text style={styles.close}>{picking || editing || detailUnit || detailCab ? 'Back' : 'Done'}</Text>
             </TouchableOpacity>
           </View>
 
           {/* Units / Consists — the designation manager lives beside the roster. */}
-          {!picking && !editing && !detailUnit && (
+          {!picking && !editing && !detailUnit && !detailCab && (
             <View style={styles.segment}>
-              {(['units', 'consists'] as SheetView[]).map((v) => {
+              {(['units', 'consists', 'cabs'] as SheetView[]).map((v) => {
                 const active = view === v;
                 return (
                   <TouchableOpacity
@@ -278,7 +289,11 @@ export function HeritageSheet({ visible, onClose }: { visible: boolean; onClose:
                     onPress={() => setView(v)}
                   >
                     <Text style={[styles.segmentText, active && styles.segmentTextActive]}>
-                      {v === 'units' ? 'Units' : `Consists${designationList.length ? ` ${designationList.length}` : ''}`}
+                      {v === 'units'
+                        ? 'Units'
+                        : v === 'cabs'
+                          ? 'Cabs'
+                          : `Consists${designationList.length ? ` ${designationList.length}` : ''}`}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -305,6 +320,67 @@ export function HeritageSheet({ visible, onClose }: { visible: boolean; onClose:
               onShowLive={showLive}
               onCenter={centerOn}
             />
+          ) : !picking && detailCab ? (
+            <CabDetail
+              cab={detailCab}
+              car={cabCarByLabel[detailCab]}
+              units={unitsForCab[detailCab] ?? []}
+              designation={designations[detailCab]}
+              onShowLive={showLive}
+              onCenter={centerOn}
+            />
+          ) : !picking && view === 'cabs' ? (
+            <>
+              <TextInput
+                style={styles.search}
+                placeholder="Search or enter cab #"
+                placeholderTextColor="#6B717C"
+                keyboardType="number-pad"
+                value={cabSearch}
+                onChangeText={setCabSearch}
+                returnKeyType="done"
+              />
+              <FlatList
+                data={cabBrowse.rows}
+                keyExtractor={(c) => c.cab}
+                keyboardShouldPersistTaps="handled"
+                initialNumToRender={15}
+                // Any label can be looked up — the last-seen feed also tracks
+                // locomotive-registered sets and labels the roster never lists.
+                ListHeaderComponent={
+                  cabBrowse.manual ? (
+                    <TouchableOpacity
+                      style={styles.cabRow}
+                      onPress={() => setDetailCab(cabBrowse.manual as string)}
+                    >
+                      <Text style={styles.cabNum}>Cab {cabBrowse.manual}</Text>
+                      <Text style={styles.cabMeta}>Not on the cab roster</Text>
+                      <CabStatusLine cab={cabBrowse.manual} />
+                    </TouchableOpacity>
+                  ) : null
+                }
+                ListEmptyComponent={
+                  cabBrowse.manual ? null : (
+                    <Text style={styles.note}>No cab roster available — type a cab number above.</Text>
+                  )
+                }
+                renderItem={({ item }) => {
+                  const on = unitsForCab[item.cab] ?? [];
+                  const marked = designations[item.cab];
+                  return (
+                    <CabRosterRow
+                      car={item}
+                      consistLabel={marked ? KIND_LABEL[marked.kind] : undefined}
+                      pairedLabel={
+                        on.length === 0 ? undefined : on.length === 1 ? `Unit ${on[0]}` : `${on.length} units`
+                      }
+                      footer={<CabStatusLine cab={item.cab} />}
+                      onPress={() => setDetailCab(item.cab)}
+                    />
+                  );
+                }}
+              />
+            </>
           ) : !picking && view === 'consists' ? (
             <FlatList
               data={designationList}
@@ -764,6 +840,63 @@ function UnitIcon({ unit }: { unit: HeritageUnitInfo }) {
     <View style={[styles.unitIcon, styles.unitIconPlaceholder]}>
       <Text style={styles.unitIconGlyph}>🚂</Text>
     </View>
+  );
+}
+
+/**
+ * Cab detail: what the cab is, what's assigned to it, and where it is — live
+ * (with a jump to the train) while it's in the current live data, otherwise
+ * its last report from the last-seen feed. Works for any label, rostered or not.
+ */
+function CabDetail({
+  cab,
+  car,
+  units,
+  designation,
+  onShowLive,
+  onCenter,
+}: {
+  cab: string;
+  car: CabCarInfo | undefined;
+  units: string[];
+  designation: Designation | undefined;
+  onShowLive: (cab: string) => void;
+  onCenter: (lat: number, lon: number, label: string) => void;
+}) {
+  const mode = useStore((s) => s.mode);
+  const liveTrains = useStore((s) => s.trains);
+  const live = liveTrainForCab(cab, { mode, liveTrains });
+  const facts = car
+    ? [car.model, car.mfg, car.retired ? 'Retired' : null].filter(Boolean).join(' · ')
+    : 'Not on the cab roster';
+
+  return (
+    <ScrollView>
+      <Text style={styles.detailText}>{facts || 'Cab car'}</Text>
+      <Text style={styles.detailText}>
+        {units.length ? `Notable unit${units.length > 1 ? 's' : ''}: ${units.join(', ')}` : 'No notable unit assigned'}
+        {designation ? ` · ${KIND_LABEL[designation.kind]}` : ''}
+      </Text>
+
+      {live ? (
+        <>
+          <Text style={styles.sectionHeader}>Live</Text>
+          <LiveLocationLine train={live} />
+          <Text style={styles.detailText}>
+            {[live.train ? `Trn ${live.train}` : null, routeShort(live.route), live.dest ? `to ${live.dest}` : null]
+              .filter(Boolean)
+              .join(' · ')}
+          </Text>
+          <View style={styles.detailActions}>
+            <TouchableOpacity style={styles.assignBtn} onPress={() => onShowLive(cab)}>
+              <Text style={styles.assignText}>Show on map</Text>
+            </TouchableOpacity>
+          </View>
+        </>
+      ) : (
+        <CabLastReport cab={cab} onCenter={onCenter} />
+      )}
+    </ScrollView>
   );
 }
 

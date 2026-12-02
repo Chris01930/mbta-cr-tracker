@@ -12,6 +12,7 @@ export function CabRosterRow({
   isActive = false,
   consistLabel,
   pairedLabel,
+  footer,
   onPress,
 }: {
   car: CabCarInfo;
@@ -21,6 +22,8 @@ export function CabRosterRow({
   consistLabel?: string;
   /** "Unit 1030" / "2 units" when other units are already on this cab. */
   pairedLabel?: string;
+  /** Extra line(s) under the model, e.g. the cab's live / last-seen status. */
+  footer?: React.ReactNode;
   onPress: () => void;
 }) {
   const meta = [car.model, car.mfg].filter(Boolean).join(' · ');
@@ -32,6 +35,7 @@ export function CabRosterRow({
             Cab {car.cab}
           </Text>
           {!!meta && <Text style={[styles.meta, car.retired && styles.retiredMeta]}>{meta}</Text>}
+          {footer}
         </View>
         <View style={styles.badges}>
           {car.retired && (

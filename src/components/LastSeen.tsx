@@ -63,6 +63,13 @@ export function UnitStatusLine({ cab }: { cab: string | undefined }) {
   return <LastSeenCompact status={status} />;
 }
 
+/** A cab's one-line status: the live line while reporting, else last seen. */
+export function CabStatusLine({ cab }: { cab: string }) {
+  const status = useCabStatus(cab);
+  if (status.kind === 'live') return <LiveLocationLine train={status.train} />;
+  return <LastSeenCompact status={status} />;
+}
+
 /** Compact last-seen line for any label — rostered or not. Nothing when live. */
 export function CabLastSeenLine({ cab }: { cab: string }) {
   const status = useCabStatus(cab);
