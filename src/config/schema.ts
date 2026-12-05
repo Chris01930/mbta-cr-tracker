@@ -17,31 +17,37 @@ export interface RawRoute {
 }
 
 /**
- * Notable-unit roster entry (schema v2: objects, not plain strings; schema v3
- * added `category` / `owner` and made `icon` optional).
+ * One roster entry (schema v6) — the SAME shape for cab cars and locomotives.
+ * Only `unit` is required: a future entry may be just `{"unit": "1871"}` with
+ * its attributes filled in later.
  *
  * `category` is deliberately a plain string, not a union: labels live in the
  * top-level `unit_categories` map, so the server can introduce a new category
- * without an app update. Unknown ids fall back to the raw id as their label.
+ * without an app update. Absent means `regular`.
  */
-export interface RawHeritageUnit {
-  unit: string; // road number — the pairing key
-  model: string; // authoritative locomotive model designation
-  scheme: string; // livery name
-  icon?: string; // hosted PNG URL — absent when artwork isn't uploaded yet
-  category?: string; // key into unit_categories
+export interface RawUnit {
+  unit: string; // road number — the API label / pairing key
+  model?: string;
+  mfg?: string;
+  scheme?: string; // livery name
+  category?: string; // key into unit_categories; absent = regular
   owner?: string; // reporting mark, e.g. RSTX (lease power)
+  icon?: string; // hosted PNG URL — may be absent, and may 404
+  note?: string;
+  notable?: boolean; // drives the notable-only filter; absent = false
+  retired?: boolean; // gray out / sort last
 }
 
-/**
- * Control cab car roster (schema v4). `labels` is the authoritative picker
- * list; `retired` are labels to gray out; `details` carries per-cab display
- * info. All three are optional per entry — a label without details still lists.
- */
+/** Control cab car roster (schema v6). */
 export interface RawCabCars {
-  labels?: unknown;
-  retired?: unknown;
-  details?: Record<string, { model?: string; mfg?: string } | undefined>;
+  units?: unknown;
+}
+
+/** Locomotive roster (schema v6): units plus generic icons keyed by model. */
+export interface RawLocomotives {
+  /** model -> generic icon URL, plus "default". */
+  icons?: Record<string, unknown>;
+  units?: unknown;
 }
 
 export interface RawConfig {
@@ -62,10 +68,11 @@ export interface RawConfig {
     max_hop_mi: number;
     break_on_route_change: boolean;
   };
-  heritage_units: RawHeritageUnit[];
-  /** Control cab car roster (schema v4). */
+  /** Control cab car roster. Labels found here classify as cab-registered. */
   cab_cars?: RawCabCars;
-  /** category id -> display label (schema v3). */
+  /** Locomotive roster. Labels found here classify as locomotive-registered. */
+  locomotives?: RawLocomotives;
+  /** category id -> display label. */
   unit_categories?: Record<string, string>;
   /**
    * Per-app MBTA v3 streaming keys (one key per app, per MBTA policy). The app
@@ -90,31 +97,36 @@ export interface RouteInfo {
   hidden: boolean;
 }
 
-export interface HeritageUnitInfo {
+export type UnitKind = 'cab' | 'loco';
+
+/** A normalized roster entry — a cab car or a locomotive. */
+export interface UnitInfo {
+  /** Road number / vehicle label, e.g. "1712". */
   unit: string;
+  kind: UnitKind;
+  /** Model designation, or '' when the config doesn't give one. */
   model: string;
+  /** Manufacturer, or ''. */
+  mfg: string;
+  /** Livery name, or ''. */
   scheme: string;
-  /** undefined when the entry has no artwork — render the normal marker. */
-  icon?: string;
-  /** Raw category id ('' when the entry predates schema v3). */
+  /** Category id; `regular` when the entry has none. */
   category: string;
   /** Human label from `unit_categories`, falling back to the raw id. */
   categoryLabel: string;
   /** Reporting mark, when the unit is owned by someone other than the MBTA. */
   owner?: string;
-}
-
-/** A control cab car from the config roster (`cab_cars`). */
-export interface CabCarInfo {
-  /** Cab car number / vehicle label, e.g. "1712". */
-  cab: string;
-  /** Model designation ("CTC-4"), or '' when the config has no details. */
-  model: string;
-  /** Manufacturer ("Kawasaki"), or '' when unknown. */
-  mfg: string;
-  /** Listed in `cab_cars.retired` — grayed out and sorted last in pickers. */
+  /** The entry's OWN icon URL (not the model generic — see unitIconUrl). */
+  icon?: string;
+  note?: string;
+  /** Explicit flag — the ONLY thing that makes a unit "notable". */
+  notable: boolean;
+  /** Grayed out and sorted last. */
   retired: boolean;
 }
+
+/** The category an entry belongs to when it names none. */
+export const DEFAULT_CATEGORY = 'regular';
 
 export type ConfigSource = 'default' | 'cached' | 'live';
 
@@ -154,17 +166,21 @@ export interface RuntimeConfig {
     maxHopMi: number;
     breakOnRouteChange: boolean;
   };
-  heritageUnits: HeritageUnitInfo[];
-  heritageById: Record<string, HeritageUnitInfo>;
   /** category id -> label, in the server's declared order (drives grouping). */
   unitCategories: Record<string, string>;
   /**
-   * Cab car roster for pickers, in the server's order with retired cabs moved
-   * to the end. The live feed can carry labels outside it, so this is a picker
-   * list — never a validity check.
+   * Cab car roster, in the server's order with retired cabs moved to the end.
+   * A label found here is cab-registered. The feed can carry labels outside
+   * both rosters, so these are classification + picker lists — never a
+   * validity check.
    */
-  cabCars: CabCarInfo[];
-  cabCarByLabel: Record<string, CabCarInfo>;
+  cabCars: UnitInfo[];
+  cabCarByLabel: Record<string, UnitInfo>;
+  /** Locomotive roster, retired last. A label found here IS the engine. */
+  locomotives: UnitInfo[];
+  locoByUnit: Record<string, UnitInfo>;
+  /** Generic locomotive icons keyed by model, plus "default". */
+  locoIcons: Record<string, string>;
   attribution: { data: string; map: string };
 }
 
@@ -175,11 +191,11 @@ export interface RuntimeConfig {
  *
  * Newer versions are NOT rejected: validation checks only the fields the app
  * actually depends on and ignores everything else, so a v4 config that keeps
- * routes/endpoints/heritage_units intact still loads on this build. Hard-failing
+ * routes/endpoints intact still loads on this build. Hard-failing
  * on a version bump silently stranded every client on the vendored fallback when
  * the server moved to v3 — additive schema changes must never do that again.
  */
-export const SUPPORTED_SCHEMA_VERSION = 4;
+export const SUPPORTED_SCHEMA_VERSION = 6;
 
 // Ultimate safety-net scalars, used only if a (malformed) config omits them and
 // no fallback is supplied. Route/color/model/icon values NEVER come from here —
@@ -199,8 +215,9 @@ function short(name: string): string {
 
 /**
  * Validate a parsed JSON value as a RawConfig. Returns it typed, or throws with
- * a reason. Strict on the fields the app depends on (routes, endpoints,
- * heritage_units), lenient on the rest (per-field fallback in normalize()) and
+ * a reason. Strict on the fields the app cannot run without (routes,
+ * endpoints), lenient on the rest — including both rosters, which fall back
+ * rather than rejecting the whole config (per-field fallback in normalize()) and
  * forward-compatible on schema_version — see SUPPORTED_SCHEMA_VERSION.
  */
 export function validateRawConfig(value: unknown): RawConfig {
@@ -216,43 +233,56 @@ export function validateRawConfig(value: unknown): RawConfig {
   if (!c.endpoints || typeof c.endpoints.frames_base !== 'string' || typeof c.endpoints.mbta_api !== 'string') {
     throw new Error('endpoints missing');
   }
-  if (!Array.isArray(c.heritage_units)) throw new Error('heritage_units missing');
-  for (const h of c.heritage_units) {
-    // `icon` is optional as of v3 (artwork may not be uploaded yet) — requiring
-    // it would reject the whole config, taking routes and endpoints down too.
-    if (!h || typeof h.unit !== 'string' || typeof h.model !== 'string' || typeof h.scheme !== 'string') {
-      throw new Error('heritage_units entry missing unit/model/scheme');
-    }
-  }
   return c as RawConfig;
 }
 
+const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+
 /**
- * Normalize `cab_cars` into the picker roster. Lenient by design: a malformed
- * block yields null (caller falls back) instead of rejecting the whole config,
- * and non-string labels are coerced or skipped individually.
+ * Normalize a roster's `units[]`. Lenient by design: a malformed block yields
+ * null (caller falls back) instead of rejecting the whole config; an entry
+ * without a usable `unit` is skipped; every other field is optional.
  */
-function normalizeCabCars(raw: RawCabCars | undefined): CabCarInfo[] | null {
-  if (!raw || !Array.isArray(raw.labels)) return null;
-  const retired = new Set((Array.isArray(raw.retired) ? raw.retired : []).map((l) => String(l)));
-  const details = raw.details && typeof raw.details === 'object' ? raw.details : {};
+function normalizeUnits(
+  raw: unknown,
+  kind: UnitKind,
+  categories: Record<string, string>,
+): UnitInfo[] | null {
+  if (!Array.isArray(raw)) return null;
   const seen = new Set<string>();
-  const cars: CabCarInfo[] = [];
-  for (const entry of raw.labels) {
-    if (typeof entry !== 'string' && typeof entry !== 'number') continue;
-    const cab = String(entry).trim();
-    if (!cab || seen.has(cab)) continue;
-    seen.add(cab);
-    const d = details[cab];
-    cars.push({
-      cab,
-      model: typeof d?.model === 'string' ? d.model : '',
-      mfg: typeof d?.mfg === 'string' ? d.mfg : '',
-      retired: retired.has(cab),
+  const units: UnitInfo[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== 'object') continue;
+    const e = entry as Partial<Record<keyof RawUnit, unknown>>;
+    if (typeof e.unit !== 'string' && typeof e.unit !== 'number') continue;
+    const unit = String(e.unit).trim();
+    if (!unit || seen.has(unit)) continue;
+    seen.add(unit);
+    const category = text(e.category) || DEFAULT_CATEGORY;
+    units.push({
+      unit,
+      kind,
+      model: text(e.model),
+      mfg: text(e.mfg),
+      scheme: text(e.scheme),
+      category,
+      categoryLabel: categories[category] ?? category,
+      owner: text(e.owner) || undefined,
+      // Blank/whitespace icon is the same as no icon.
+      icon: text(e.icon) || undefined,
+      note: text(e.note) || undefined,
+      notable: e.notable === true,
+      retired: e.retired === true,
     });
   }
-  // Stable partition: in-service cabs keep the server's order, retired go last.
-  return [...cars.filter((c) => !c.retired), ...cars.filter((c) => c.retired)];
+  // Stable partition: in-service units keep the server's order, retired go last.
+  return [...units.filter((u) => !u.retired), ...units.filter((u) => u.retired)];
+}
+
+function byUnit(units: UnitInfo[]): Record<string, UnitInfo> {
+  const out: Record<string, UnitInfo> = {};
+  for (const u of units) out[u.unit] = u;
+  return out;
 }
 
 /**
@@ -275,27 +305,20 @@ export function normalizeConfig(raw: RawConfig, source: ConfigSource, fallback?:
 
   const unitCategories: Record<string, string> = raw.unit_categories ?? fallback?.unitCategories ?? {};
 
-  const heritageUnits: HeritageUnitInfo[] = raw.heritage_units.map((h) => {
-    const category = typeof h.category === 'string' ? h.category : '';
-    return {
-      unit: String(h.unit),
-      model: h.model,
-      scheme: h.scheme,
-      // Blank/whitespace icon is the same as no icon: render the normal marker.
-      icon: typeof h.icon === 'string' && h.icon.trim() ? h.icon : undefined,
-      category,
-      categoryLabel: unitCategories[category] ?? (category || 'Other'),
-      owner: typeof h.owner === 'string' && h.owner.trim() ? h.owner : undefined,
-    };
-  });
-  const heritageById: Record<string, HeritageUnitInfo> = {};
-  for (const h of heritageUnits) heritageById[h.unit] = h;
+  // A config with no usable roster (an old cached copy, or a malformed block)
+  // keeps the fallback's, so classification and pickers never go empty.
+  const cabCars = normalizeUnits(raw.cab_cars?.units, 'cab', unitCategories) ?? fallback?.cabCars ?? [];
+  const locomotives =
+    normalizeUnits(raw.locomotives?.units, 'loco', unitCategories) ?? fallback?.locomotives ?? [];
 
-  // A pre-v4 config (e.g. an old cached copy) has no cab_cars: keep the
-  // fallback's roster so the picker is never empty.
-  const cabCars = normalizeCabCars(raw.cab_cars) ?? fallback?.cabCars ?? [];
-  const cabCarByLabel: Record<string, CabCarInfo> = {};
-  for (const c of cabCars) cabCarByLabel[c.cab] = c;
+  const rawIcons = raw.locomotives?.icons;
+  let locoIcons: Record<string, string> = fallback?.locoIcons ?? {};
+  if (rawIcons && typeof rawIcons === 'object') {
+    locoIcons = {};
+    for (const [model, url] of Object.entries(rawIcons)) {
+      if (text(url)) locoIcons[model] = text(url);
+    }
+  }
 
   const live = raw.live ?? {};
   const trails = raw.trails ?? {};
@@ -336,11 +359,12 @@ export function normalizeConfig(raw: RawConfig, source: ConfigSource, fallback?:
       breakOnRouteChange:
         typeof trails.break_on_route_change === 'boolean' ? trails.break_on_route_change : ft.breakOnRouteChange,
     },
-    heritageUnits,
-    heritageById,
     unitCategories,
     cabCars,
-    cabCarByLabel,
+    cabCarByLabel: byUnit(cabCars),
+    locomotives,
+    locoByUnit: byUnit(locomotives),
+    locoIcons,
     attribution: {
       data: raw.attribution?.data ?? fallback?.attribution.data ?? '',
       map: raw.attribution?.map ?? fallback?.attribution.map ?? '',

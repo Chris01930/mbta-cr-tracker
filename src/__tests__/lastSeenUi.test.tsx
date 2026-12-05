@@ -76,13 +76,11 @@ describe('cab picker rows render from config', () => {
     validateRawConfig({
       ...vendored,
       cab_cars: {
-        labels: ['1700', '1710', '1999'],
-        retired: ['1710'],
-        details: {
-          '1700': { model: 'CTC-4', mfg: 'Kawasaki' },
-          '1710': { model: 'CTC-4', mfg: 'Kawasaki' },
-          '1999': { model: 'CTC-6', mfg: 'Acme' }, // exists only in this config
-        },
+        units: [
+          { unit: '1700', model: 'CTC-4', mfg: 'Kawasaki' },
+          { unit: '1710', model: 'CTC-4', mfg: 'Kawasaki', retired: true },
+          { unit: '1999', model: 'CTC-6', mfg: 'Acme' }, // exists only in this config
+        ],
       },
     }),
     'live',
@@ -93,7 +91,7 @@ describe('cab picker rows render from config', () => {
     const r = render(
       <>
         {config.cabCars.map((car) => (
-          <CabRosterRow key={car.cab} car={car} onPress={() => {}} />
+          <CabRosterRow key={car.unit} car={car} onPress={() => {}} />
         ))}
       </>,
     );
@@ -107,7 +105,7 @@ describe('cab picker rows render from config', () => {
     const r = render(
       <>
         {config.cabCars.map((car) => (
-          <CabRosterRow key={car.cab} car={car} onPress={() => {}} />
+          <CabRosterRow key={car.unit} car={car} onPress={() => {}} />
         ))}
       </>,
     );
@@ -128,7 +126,7 @@ describe('cab picker rows render from config', () => {
 describe('unit row status line', () => {
   test('switches live -> last seen when the cab drops out of live data', () => {
     useStore.setState({ trains: [train('1800'), train('1714')] });
-    const r = render(<UnitStatusLine cab="1800" />);
+    const r = render(<UnitStatusLine unit="1060" cab="1800" />);
 
     // Live: the existing live line, and no last-seen line.
     expect(texts(r).join(' ')).toMatch(/^◉ (At|Near) /);
@@ -145,47 +143,48 @@ describe('unit row status line', () => {
 
   test('archive/browse mode shows last seen even while the cab is live', () => {
     useStore.setState({ mode: 'playback', trains: [train('1800')] });
-    const r = render(<UnitStatusLine cab="1800" />);
+    const r = render(<UnitStatusLine unit="1060" cab="1800" />);
     expect(texts(r)).toEqual(['Last seen 12/1 10:28pm · between Salem and Beverly']);
   });
 
   test('null prior station renders "near <next>"', () => {
-    const r = render(<UnitStatusLine cab="1716" />);
+    const r = render(<UnitStatusLine unit="1060" cab="1716" />);
     expect(texts(r)[0]).toMatch(/^Last seen 12\/1 \d+:\d\d(am|pm) · near North Station$/);
   });
 
   test('a paired cab absent from the feed renders "Never observed"', () => {
-    const r = render(<UnitStatusLine cab="1799" />);
+    const r = render(<UnitStatusLine unit="1060" cab="1799" />);
     expect(texts(r)).toEqual(['Never observed']);
   });
 
   test('an unpaired unit renders no status line (the row keeps "Not assigned")', () => {
-    const r = render(<UnitStatusLine cab={undefined} />);
+    const r = render(<UnitStatusLine unit="1060" cab={undefined} />);
     expect(r.toJSON()).toBeNull();
   });
 
   test('older than 24h is softened; fresher is not', () => {
     const line = (r: ReactTestRenderer) => r.root.findAllByProps({ testID: 'last-seen-line' })[0];
 
-    const fresh = render(<UnitStatusLine cab="1800" />);
+    const fresh = render(<UnitStatusLine unit="1060" cab="1800" />);
     expect(styleOf(line(fresh)).fontStyle).toBeUndefined();
     const freshColor = styleOf(line(fresh)).color;
 
     clock = SEEN_AT + 25 * HOUR;
-    const stale = render(<UnitStatusLine cab="1800" />);
+    const stale = render(<UnitStatusLine unit="1060" cab="1800" />);
     expect(styleOf(line(stale)).fontStyle).toBe('italic');
     expect(styleOf(line(stale)).color).not.toBe(freshColor);
   });
 
   test('a label outside the cab roster still resolves', () => {
-    expect(DEFAULT_CONFIG.cabCarByLabel['1033']).toBeUndefined();
+    expect(DEFAULT_CONFIG.cabCarByLabel['4242']).toBeUndefined();
+    expect(DEFAULT_CONFIG.locoByUnit['4242']).toBeUndefined();
     useLastSeenStore.setState({
       feed: parseLastSeen({
         schema_version: 1,
-        cabs: { '1033': { time: sample.cabs['1800'].time, lat: 41.66, lon: -70.28, prior_station: 'Bourne', next_station: 'Hyannis' } },
+        cabs: { '4242': { time: sample.cabs['1800'].time, lat: 41.66, lon: -70.28, prior_station: 'Bourne', next_station: 'Hyannis' } },
       }),
     });
-    const r = render(<CabLastSeenLine cab="1033" />);
+    const r = render(<CabLastSeenLine cab="4242" />);
     expect(texts(r)).toEqual(['Last seen 12/1 10:28pm · between Bourne and Hyannis']);
   });
 });
@@ -261,5 +260,27 @@ describe('Cabs tab rows (any cab, paired or not)', () => {
   test('a roster cab the feed has never reported says so', () => {
     const r = render(<CabStatusLine cab="1799" />);
     expect(texts(r)).toEqual(['Never observed']);
+  });
+});
+
+describe('last report is titled by what the label IS', () => {
+  const feed = parseLastSeen({
+    schema_version: 1,
+    cabs: {
+      '1029': { time: sample.cabs['1800'].time, lat: 42.63, lon: -71.31, prior_station: 'North Billerica', next_station: 'Lowell' },
+      '4242': { time: sample.cabs['1800'].time, lat: 42.5, lon: -71.0, next_station: 'Reading' },
+    },
+  });
+
+  test('a locomotive-registered label reads "LOCO ####", an unknown one "UNIT ####"', () => {
+    useLastSeenStore.setState({ feed });
+    expect(texts(render(<CabLastReport cab="1029" onCenter={() => {}} />))[0]).toBe('LOCO 1029 · LAST REPORT');
+    expect(texts(render(<CabLastReport cab="4242" onCenter={() => {}} />))[0]).toBe('UNIT 4242 · LAST REPORT');
+  });
+
+  test("an unpaired locomotive's row shows its own last-seen line", () => {
+    useLastSeenStore.setState({ feed });
+    const r = render(<UnitStatusLine unit="1029" cab={undefined} />);
+    expect(texts(r)).toEqual(['Last seen 12/1 10:28pm · between North Billerica and Lowell']);
   });
 });

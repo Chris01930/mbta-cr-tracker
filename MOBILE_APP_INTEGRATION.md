@@ -53,29 +53,31 @@ copy; fall back to baked-in defaults if unreachable. It carries:
 - `endpoints` — frames base URL and MBTA API base.
 - `live` / `trails` — the tuning constants described elsewhere in this doc,
   so behavior changes don't require app updates either.
-- `cab_cars` (schema v4) — the authoritative control cab car roster
-  (curated fleet list, verified against 140 days of archive):
-  `labels` (97 cabs: CTC-4 1700-1724, CTC-5 1800-1870, plus 1634 — a single-level Comet cab reported retired mid-2025 but observed back in service Aug-Sep 2026), `retired`
-  (labels to gray out or hide in pickers), and `details` (per-cab
-  `model` and `mfg` for display). **Populate cab-car pickers (pairing
-  UI etc.) from `labels` instead of any static list**; keep free-text
-  entry as the escape hatch — the live feed occasionally carries labels
-  outside this roster (locomotive-registered sets such as CapeFLYER's
-  1033 and HSP46 20xx units, notable units running as their own label,
-  and rare oddities — e.g. work locomotive 9619 led one revenue Beverly short-turn as the registered vehicle in Nov 2026).
-- `endpoints.lastseen` (schema v4) — URL of the last-seen feed below.
-- `heritage_units` — the heritage roster as objects: `unit` (road number,
-  the pairing key), `model` (locomotive model designation — **config is the
-  authoritative source for model numbers; do not hardcode them in the app**),
-  `scheme` (livery name for display), `icon` (hosted PNG URL — see the
-  heritage section), and as of schema v3 a `category` field (see the
-  top-level `unit_categories` map for labels: heritage, commemorative,
-  lease, custom) plus optional `owner` (reporting mark, e.g. RSTX for
-  leased power). Treat category as a display grouping — the pairing
-  mechanism is identical for all categories. Entries may lack an `icon`
-  that is not yet uploaded; render such units with the normal marker plus
-  the badge/label only, never a broken image. Schema v2 changed this from
-  a plain string array; treat entries as objects.
+- `cab_cars` (schema v6) — the authoritative control cab car roster as a
+  `units[]` array of per-unit objects (97 cabs, curated fleet list verified
+  against 140+ days of archive): `unit` (required; the API label), and
+  optional `model`/`mfg` (CTC-4 Kawasaki 1700-1724, CTC-5 Hyundai Rotem
+  1800-1870, plus 1634 — a Bombardier CTC-1B single-level control trailer
+  reported retired mid-2025 but observed back in service Aug-Sep 2026),
+  `scheme`, `category`, `icon`, `note`, `notable`, `retired` (gray out /
+  sort last in pickers). A future cab may appear as just `{"unit":"1871"}`
+  with attributes filled in later — treat every field but `unit` as
+  optional. **Populate cab-car pickers from `cab_cars.units` instead of any
+  static list**; keep free-text entry as the escape hatch for labels not
+  yet rostered.
+- `locomotives` (schema v6) — the authoritative locomotive roster, SAME
+  per-unit object shape, in `locomotives.units[]` (116 units: F40PH-3C
+  1025-1036/1050-1075 with 1073 `retired`, RSTX lease units, GP40MC
+  1115-1139 plus the renumbered GP40MC-3 1776, HSP46 2000-2039, MP36PH-3C
+  010/011, work power 3247/3248/3249/9619). The former `heritage_units`
+  section is **gone** — those entries are folded in here with their
+  `scheme`, `category`, `icon` and `notable: true`. Also carries
+  `locomotives.icons` — generic icon URLs keyed by `model`, plus
+  `"default"` (see Classification & icons below). `unit_categories` gains
+  `regular` (standard fleet; the default when `category` is absent) and
+  `work`; `notable: true` is the explicit flag driving the app's
+  notable-only filter — do not infer notability from category.
+- `endpoints.lastseen` — URL of the last-seen feed below.
 - `attribution` — required data/basemap credit strings; display in-app.
 
 The comma-joined `filter[route]` value for API calls is simply
@@ -249,26 +251,53 @@ segment when ANY of:
   dead zones that bridge at "plausible" speeds (e.g. Westborough→Framingham)
 Color each segment by its own route.
 
-### Heritage units
-- Icon PNGs are hosted at the URLs in each config entry's `icon` field
-  (`https://trains.chrisnewell.net/icons/<unit>.png`) — transparent-trimmed,
-  128 px tall, served with Cache-Control: max-age=86400. Fetch and cache them
-  at runtime keyed by URL; if a unit's artwork is ever revised the filename
-  changes (e.g. 1776-v2.png) so caches self-invalidate. Do not bundle icons
-  in the app: new units appear by config update alone. Pairing is unit → cab label, stored locally
-  on-device (web uses localStorage key `crHeritage`), user-editable
-  (assign / reassign / unassign), persists until changed.
-- **Never auto-match** a vehicle label to a unit number — labels are cab
-  cars; a coach could coincidentally share a unit's number.
-- Pairing changes must repaint affected markers immediately.
+### Classification, pairing & icons (schema v6)
+
+Cab car and locomotive numbers never overlap, so classify every API vehicle
+label in one step:
+
+- in `cab_cars.units` → **cab-registered** (the normal case). Identity of
+  the locomotive comes only from the user's manual pairing, exactly as
+  before. Unpaired cab = standard map marker, never a generic loco icon.
+- in `locomotives.units` → **locomotive-registered** (e.g. 1029, CapeFLYER
+  1033, HSP46 20xx, 9619). The label IS the engine: show its icon
+  automatically, no pairing needed. For the detail screen, reverse-lookup
+  the pairing store (unit → cab) to name the cab riding the other end;
+  if none, show "cab unknown". Display prefix `Loco ####`, not `Cab ####`.
+- in neither → **unknown**: display prefix `Unit ####`, highlight it
+  distinctly (this is a signal worth surfacing — a new label means fleet
+  news), and allow pairing via free-text if the user wants.
+
+Icon resolution for an IDENTIFIED locomotive (paired, or self-registered):
+`unit.icon` → `locomotives.icons[model]` → `locomotives.icons.default`.
+Handle a 404 on any icon URL by falling back to the standard marker —
+generic icons may not exist yet when new models appear.
+
+- Unit icon PNGs are hosted at the URLs in each entry's `icon` field —
+  transparent-trimmed, 128 px tall, Cache-Control: max-age=86400. Fetch and
+  cache at runtime keyed by URL; revised artwork gets a new filename so
+  caches self-invalidate. Do not bundle icons in the app: new units appear
+  by config update alone.
+- Pairing is unit → cab label, stored locally on-device (web uses
+  localStorage key `crHeritage`), user-editable, persists until changed.
+  Pairing changes must repaint affected markers immediately. A cab may carry
+  up to two attached units (two entries pointing at the same cab) — this is
+  how doubleheaders/sandwiches are represented; there is no separate consist
+  designation. Any rostered locomotive is pairable, not just notable ones.
+- The old "never auto-match a label to a unit number" rule is **superseded
+  by classification**: auto-match is exactly right for labels found in
+  `locomotives.units`. What remains forbidden is guessing — a cab label
+  never implies a locomotive without a pairing, and an unknown label is
+  never assumed to be either kind.
 
 ### Cab identity & selection
 - Track vehicles by cab label across train numbers (a cab runs many trains
   per day). Per-train tap cycle in the web app: 1) label chip
   `Cab ### · Trn ##` → 2) details (destination, prettified status, mph) →
   3) next stops (from the bulk prediction load) → 4) nothing.
-- The API never reports locomotive numbers; "ghost" vehicles (null label or
-  trip) exist occasionally.
+- The registered label is usually a cab car but occasionally the
+  locomotive itself (classify per the rules above; prefix Cab/Loco/Unit
+  accordingly); "ghost" vehicles (null label or trip) exist occasionally.
 
 ### Time
 All display times US Eastern (`America/New_York`), format `M/D/YYYY h:mma`
@@ -290,7 +319,8 @@ GET https://trains.chrisnewell.net/lastseen.json   (Cache-Control: max-age=60)
 Maintained by the backend poller every minute: the last known report of
 EVERY labeled vehicle in the feed — the config cab roster, plus
 locomotive-registered sets and anything new that appears (so lookups for
-unrostered labels work too). Entries persist across
+unrostered labels work too — classify its keys with the same
+cab/loco/unknown rules as live labels). Entries persist across
 dark periods and overnight — that is the point: open the app and see
 when/where a cab (and therefore its paired unit) was last observed, even
 if it has been dark for days.

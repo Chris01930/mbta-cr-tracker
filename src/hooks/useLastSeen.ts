@@ -21,10 +21,14 @@ export function useCabStatus(cab: string): CabStatus {
   return useMemo(() => cabStatus(cab, ctx), [cab, ctx]);
 }
 
-/** Same, for a unit: unpaired units keep the no-pairing state. */
-export function useUnitStatus(pairedCab: string | null | undefined): UnitStatus {
+/**
+ * Same, for a locomotive: found under its own number (locomotive-registered)
+ * or under its paired cab. Unpaired units with no report keep the no-pairing
+ * state.
+ */
+export function useUnitStatus(unit: string, pairedCab: string | null | undefined): UnitStatus {
   const ctx = useLiveContext();
-  return useMemo(() => unitStatus(pairedCab, ctx), [pairedCab, ctx]);
+  return useMemo(() => unitStatus(unit, pairedCab, ctx), [unit, pairedCab, ctx]);
 }
 
 /**

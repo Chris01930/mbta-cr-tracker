@@ -1,11 +1,18 @@
 /// <reference types="jest" />
-import { heritageMessage, heritageSightings, newHeritageArrivals, sightingKey } from '../lib/heritageWatch';
-import type { HeritagePairs } from '../state/store';
+import { DEFAULT_CONFIG } from '../config/defaults';
+import {
+  heritageMessage,
+  heritageSightings,
+  newHeritageArrivals,
+  shouldAnnounce,
+  sightingKey,
+} from '../lib/heritageWatch';
+import type { HeritagePairs } from '../lib/pairing';
 import type { Train } from '../types';
 
 function train(over: Partial<Train> = {}): Train {
   return {
-    cab: '1500',
+    cab: '1800',
     train: null,
     dest: null,
     route: 'CR-Lowell',
@@ -20,62 +27,87 @@ function train(over: Partial<Train> = {}): Train {
   };
 }
 
-// unit -> cab
-const HERITAGE: HeritagePairs = { '1030': '1500', '1071': '1600' };
+const CFG = DEFAULT_CONFIG;
+// unit -> cab. 1030 and 1071 are notable; 2005 is a regular HSP46.
+const HERITAGE: HeritagePairs = { '1030': '1800', '1071': '1801', '2005': '1802' };
+const sightings = (trains: Train[], heritage: HeritagePairs = HERITAGE) => heritageSightings(trains, heritage, CFG);
 
 describe('heritageSightings', () => {
-  test('returns only trains whose cab is paired to a heritage unit', () => {
-    const trains = [
-      train({ cab: '1500', route: 'CR-Lowell', dest: 'North Station' }), // paired -> unit 1030
-      train({ cab: '1600', route: 'CR-Newburyport', dest: 'Newburyport' }), // paired -> unit 1071
-      train({ cab: '1999', route: 'CR-Lowell', dest: 'Lowell' }), // not paired
-      train({ cab: null, isGhost: true, vid: 'y1' }), // ghost, no cab
-    ];
-    const s = heritageSightings(trains, HERITAGE);
+  test('a cab yields the units paired to it; an unpaired cab yields nothing', () => {
+    const s = sightings([
+      train({ cab: '1800', dest: 'North Station' }),
+      train({ cab: '1801', route: 'CR-Newburyport', dest: 'Newburyport' }),
+      train({ cab: '1850' }), // not paired
+      train({ cab: null, isGhost: true, vid: 'y1' }), // ghost, no label
+    ]);
     expect(s).toHaveLength(2);
-    expect(s.find((x) => x.cab === '1500')).toMatchObject({ unit: '1030', route: 'CR-Lowell', dest: 'North Station' });
-    expect(s.find((x) => x.cab === '1600')).toMatchObject({ unit: '1071', dest: 'Newburyport' });
+    expect(s.find((x) => x.cab === '1800')).toMatchObject({ unit: '1030', dest: 'North Station', notable: true, paired: true });
+    expect(s.find((x) => x.cab === '1801')).toMatchObject({ unit: '1071', dest: 'Newburyport' });
   });
 
-  test('no pairings -> no sightings', () => {
-    expect(heritageSightings([train({ cab: '1500' })], {})).toHaveLength(0);
+  test('a locomotive-registered consist is its own sighting — no pairing needed', () => {
+    const s = sightings([train({ cab: '1029' }), train({ cab: '2027' })], {});
+    expect(s).toEqual([
+      expect.objectContaining({ cab: '1029', unit: '1029', notable: true, paired: false }),
+      expect.objectContaining({ cab: '2027', unit: '2027', notable: false, paired: false }),
+    ]);
   });
 
-  test('a repeated cab is deduped, keeping the freshest fix', () => {
-    const s = heritageSightings(
-      [train({ cab: '1500', dest: 'stale' }), train({ cab: '1500', dest: 'North Station' })],
-      HERITAGE,
-    );
+  test('an unknown label is never assumed to be a locomotive', () => {
+    expect(sightings([train({ cab: '9999' })], {})).toEqual([]);
+  });
+
+  test('a repeated label is deduped, keeping the freshest fix', () => {
+    const s = sightings([train({ dest: 'stale' }), train({ dest: 'North Station' })]);
     expect(s).toHaveLength(1);
     expect(s[0].dest).toBe('North Station');
+  });
+
+  test('a cab carrying two units yields one sighting per unit', () => {
+    const s = sightings([train()], { ...HERITAGE, '1129': '1800' });
+    expect(s.map((x) => x.unit).sort()).toEqual(['1030', '1129']);
+  });
+});
+
+describe('what is worth a notification', () => {
+  const [notablePaired] = sightings([train({ cab: '1800' })]);
+  const [regularPaired] = sightings([train({ cab: '1802' })]);
+  const [notableSelf] = sightings([train({ cab: '1029' })], {});
+  const [regularSelf] = sightings([train({ cab: '2027' })], {});
+
+  test('notable units always announce — paired or running under their own number', () => {
+    for (const notableOnly of [false, true]) {
+      expect(shouldAnnounce(notablePaired, notableOnly)).toBe(true);
+      expect(shouldAnnounce(notableSelf, notableOnly)).toBe(true);
+    }
+  });
+
+  test('a regular unit the user paired announces, unless Notable only is on', () => {
+    expect(shouldAnnounce(regularPaired, false)).toBe(true);
+    expect(shouldAnnounce(regularPaired, true)).toBe(false);
+  });
+
+  test('a regular locomotive merely self-registering never announces', () => {
+    expect(shouldAnnounce(regularSelf, false)).toBe(false);
+    expect(shouldAnnounce(regularSelf, true)).toBe(false);
   });
 });
 
 describe('newHeritageArrivals (session dedupe)', () => {
   test('only sightings not already seen are new', () => {
-    const sightings = heritageSightings(
-      [train({ cab: '1500', dest: 'North Station' }), train({ cab: '1600', dest: 'Newburyport' })],
-      HERITAGE,
-    );
-    // Announcement identity is cab AND unit, so a cab carrying a second unit
-    // still alerts for the newcomer.
-    const seen = new Set(sightings.filter((s) => s.cab === '1500').map(sightingKey));
-    const arrivals = newHeritageArrivals(sightings, seen);
-    expect(arrivals.map((a) => a.cab)).toEqual(['1600']);
+    const s = sightings([train({ cab: '1800' }), train({ cab: '1801' })]);
+    const seen = new Set(s.filter((x) => x.cab === '1800').map(sightingKey));
+    expect(newHeritageArrivals(s, seen).map((a) => a.cab)).toEqual(['1801']);
   });
 
   test('all seen -> nothing new', () => {
-    const sightings = heritageSightings([train({ cab: '1500' })], HERITAGE);
-    expect(newHeritageArrivals(sightings, new Set(sightings.map(sightingKey)))).toHaveLength(0);
+    const s = sightings([train()]);
+    expect(newHeritageArrivals(s, new Set(s.map(sightingKey)))).toHaveLength(0);
   });
 
   test('a second unit on an already-announced cab is still new', () => {
-    // Cab 1500 carries 1030 (announced) and 1129 (just added by the user).
-    const pairs = { ...HERITAGE, '1129': '1500' };
-    const sightings = heritageSightings([train({ cab: '1500' })], pairs);
-    expect(sightings).toHaveLength(2);
-    const seen = new Set(['1500:1030']);
-    expect(newHeritageArrivals(sightings, seen).map((a) => a.unit)).toEqual(['1129']);
+    const s = sightings([train()], { ...HERITAGE, '1129': '1800' });
+    expect(newHeritageArrivals(s, new Set(['1800:1030'])).map((a) => a.unit)).toEqual(['1129']);
   });
 });
 

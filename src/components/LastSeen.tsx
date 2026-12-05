@@ -3,6 +3,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useCabStatus, useEnsureLastSeen, useUnitStatus } from '../hooks/useLastSeen';
 import { NEVER_OBSERVED_TEXT, lastSeenDetail, type CabStatus } from '../lib/lastSeen';
 import { nearestStation } from '../lib/stations';
+import { labelTitle } from '../lib/units';
 import { formatClock } from '../lib/time';
 import type { Train } from '../types';
 
@@ -52,12 +53,13 @@ export function LastSeenCompact({ status }: { status: CabStatus }) {
 }
 
 /**
- * A notable unit's status line under its pairing: live when its paired cab is
- * reporting, otherwise the cab's last-seen line. An unpaired unit renders
- * nothing here — its row already says "Not assigned".
+ * A locomotive's status line under its pairing: live when it is reporting
+ * (under its own number, or under its paired cab), otherwise the most recent
+ * last-seen line of the two. An unpaired unit with no report of its own
+ * renders nothing here — its row already says "Not assigned".
  */
-export function UnitStatusLine({ cab }: { cab: string | undefined }) {
-  const status = useUnitStatus(cab);
+export function UnitStatusLine({ unit, cab }: { unit: string; cab: string | undefined }) {
+  const status = useUnitStatus(unit, cab);
   if (status.kind === 'unpaired') return null;
   if (status.kind === 'live') return <LiveLocationLine train={status.train} />;
   return <LastSeenCompact status={status} />;
@@ -79,9 +81,10 @@ export function CabLastSeenLine({ cab }: { cab: string }) {
 /**
  * The fuller record for unit / cab detail views: when, where, route, train,
  * direction, and a tap to center the map on the stored position. Labeled as
- * the CAB's last report — time and position are sensor truth for the physical
- * cab even when a pairing or the trip identity is stale. Renders nothing while
- * the cab is live (the live view is the truth then).
+ * the REGISTERED VEHICLE's last report (Cab / Loco / Unit ####) — time and
+ * position are sensor truth for that physical vehicle even when a pairing or
+ * the trip identity is stale. Renders nothing while it is live (the live view
+ * is the truth then).
  */
 export function CabLastReport({
   cab,
@@ -93,15 +96,16 @@ export function CabLastReport({
 }) {
   useEnsureLastSeen(true, cab);
   const status = useCabStatus(cab);
+  const title = labelTitle(cab);
   if (status.kind === 'live') return null;
 
   if (status.kind !== 'lastSeen') {
     return (
       <View style={styles.report}>
-        <Text style={styles.reportTitle}>CAB {cab} · LAST REPORT</Text>
+        <Text style={styles.reportTitle}>{title.toUpperCase()} · LAST REPORT</Text>
         <Text style={styles.muted}>
           {status.kind === 'neverObserved'
-            ? `${NEVER_OBSERVED_TEXT} — cab ${cab} has not reported since the last-seen feed began.`
+            ? `${NEVER_OBSERVED_TEXT} — ${title} has not reported since the last-seen feed began.`
             : status.kind === 'pending'
               ? 'Checking last report…'
               : 'Last-seen feed unavailable.'}
@@ -123,20 +127,20 @@ export function CabLastReport({
 
   return (
     <View style={[styles.report, d.stale && styles.reportStale]}>
-      <Text style={styles.reportTitle}>CAB {cab} · LAST REPORT</Text>
+      <Text style={styles.reportTitle}>{title.toUpperCase()} · LAST REPORT</Text>
       <Text style={[styles.reportWhen, d.stale && styles.reportWhenStale]}>
         {d.when} <Text style={styles.reportAge}>· {d.age}</Text>
       </Text>
       {d.place && <Text style={[styles.reportPlace, d.stale && styles.reportTextStale]}>{d.place}</Text>}
       {!!trip && <Text style={[styles.reportTrip, d.stale && styles.reportTextStale]}>{trip}</Text>}
       <Text style={styles.reportCaveat}>
-        Time and position are the cab's own report. Train, destination and direction can be stale.
+        Time and position are this vehicle's own report. Train, destination and direction can be stale.
       </Text>
       {onCenter && d.canCenter && (
         <TouchableOpacity
           style={styles.centerBtn}
           hitSlop={6}
-          onPress={() => onCenter(entry.lat as number, entry.lon as number, `Cab ${cab} · last seen`)}
+          onPress={() => onCenter(entry.lat as number, entry.lon as number, `${title} · last seen`)}
         >
           <Text style={styles.centerText}>Center map on last position</Text>
         </TouchableOpacity>

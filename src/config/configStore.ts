@@ -13,10 +13,10 @@ import { normalizeConfig, validateRawConfig, type RuntimeConfig } from './schema
  */
 
 const CONFIG_URL = 'https://trains.chrisnewell.net/config.json';
-// Bumped per schema revision so a stale cache from an older shape (v1's plain
-// string heritage_units; v2's icon-required entries) is ignored rather than
-// mis-normalized.
-const CACHE_KEY = 'runtimeConfig.v3';
+// Bumped per breaking schema revision so a stale cache from an older shape
+// (anything before v6's unified cab_cars / locomotives rosters) is ignored
+// rather than mis-normalized.
+const CACHE_KEY = 'runtimeConfig.v6';
 
 interface ConfigState {
   config: RuntimeConfig;

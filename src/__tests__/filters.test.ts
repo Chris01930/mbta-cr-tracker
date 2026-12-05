@@ -1,7 +1,8 @@
 /// <reference types="jest" />
 import { buildTrails, type TrailsTuning } from '../lib/trails';
 import { ALL_VISIBLE, trainVisible, type VisibilityFilter } from '../lib/trains';
-import { notableCabs, useStore } from '../state/store';
+import { notableLabels, useStore } from '../state/store';
+import { DEFAULT_CONFIG } from '../config/defaults';
 import type { Frame, Train } from '../types';
 
 const CFG: TrailsTuning = { gapBreakMin: 15, maxImpliedMph: 90, maxHopMi: 7, breakOnRouteChange: true };
@@ -102,12 +103,12 @@ describe('buildTrails honors the visibility filter', () => {
   });
 });
 
-describe('"Notable only": show only cabs carrying an assigned unit', () => {
+describe('"Notable only": show only trains with a notable locomotive', () => {
   const paired = train({ cab: '1800' });
   const other = train({ cab: '1714' });
   const ghost = train({ cab: null, vid: '1934', isGhost: true });
-  // heritage is unit -> cab; 1060 rides cab 1800.
-  const onlyCabs = notableCabs({ '1060': '1800' });
+  // heritage is unit -> cab; notable unit 1060 rides cab 1800.
+  const onlyCabs = notableLabels({ '1060': '1800' }, DEFAULT_CONFIG.locomotives);
 
   test('hides every train whose cab has no assigned unit, ghosts included', () => {
     const f: VisibilityFilter = { ...ALL_VISIBLE, onlyCabs };
@@ -127,7 +128,7 @@ describe('"Notable only": show only cabs carrying an assigned unit', () => {
   });
 
   test('no units assigned -> nothing is shown', () => {
-    const f: VisibilityFilter = { ...ALL_VISIBLE, onlyCabs: notableCabs({}) };
+    const f: VisibilityFilter = { ...ALL_VISIBLE, onlyCabs: notableLabels({}, DEFAULT_CONFIG.locomotives) };
     expect(trainVisible(paired, f)).toBe(false);
   });
 

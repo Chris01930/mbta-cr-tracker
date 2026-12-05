@@ -1,9 +1,9 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import type { CabCarInfo } from '../config/schema';
+import type { UnitInfo } from '../config/schema';
 
 /**
- * One cab in the "All cab cars" picker, rendered from the config roster. A
+ * One cab in a picker or the Cabs tab, rendered from `cab_cars.units`. A
  * retired cab is grayed out (and the roster sorts it last) but stays pickable:
  * a "retired" cab has come back into service before.
  */
@@ -15,12 +15,12 @@ export function CabRosterRow({
   footer,
   onPress,
 }: {
-  car: CabCarInfo;
+  car: UnitInfo;
   /** In the current live feed. */
   isActive?: boolean;
-  /** "Sandwich" / "Doubleheader" when the cab carries a designation. */
+  /** Extra badge text (unused by default). */
   consistLabel?: string;
-  /** "Unit 1030" / "2 units" when other units are already on this cab. */
+  /** "Unit 1030" / "1030 + 1129" — the unit(s) attached to this cab. */
   pairedLabel?: string;
   /** Extra line(s) under the model, e.g. the cab's live / last-seen status. */
   footer?: React.ReactNode;
@@ -28,11 +28,11 @@ export function CabRosterRow({
 }) {
   const meta = [car.model, car.mfg].filter(Boolean).join(' · ');
   return (
-    <TouchableOpacity testID={`cab-row-${car.cab}`} style={styles.row} onPress={onPress}>
+    <TouchableOpacity testID={`cab-row-${car.unit}`} style={styles.row} onPress={onPress}>
       <View style={styles.inner}>
         <View style={{ flexShrink: 1 }}>
-          <Text testID={`cab-num-${car.cab}`} style={[styles.num, car.retired && styles.retiredText]}>
-            Cab {car.cab}
+          <Text testID={`cab-num-${car.unit}`} style={[styles.num, car.retired && styles.retiredText]}>
+            Cab {car.unit}
           </Text>
           {!!meta && <Text style={[styles.meta, car.retired && styles.retiredMeta]}>{meta}</Text>}
           {footer}

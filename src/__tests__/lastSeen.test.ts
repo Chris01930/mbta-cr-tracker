@@ -14,6 +14,7 @@ import {
   type LiveContext,
 } from '../lib/lastSeen';
 import { LAST_SEEN_TTL_MS, resetLastSeenStore, useLastSeenStore } from '../state/lastSeenStore';
+import { classify } from '../lib/units';
 import type { Train } from '../types';
 
 /**
@@ -187,15 +188,15 @@ describe('detail record (the fuller line)', () => {
 
 describe('live-aware status', () => {
   test('cab in the current live data -> live (lastseen is ignored)', () => {
-    const s = unitStatus('1800', ctx({ liveTrains: [train('1800')] }), NOW);
+    const s = unitStatus('1060', '1800', ctx({ liveTrains: [train('1800')] }), NOW);
     expect(s.kind).toBe('live');
   });
 
   test('the row switches live -> lastseen when the cab drops out of live data', () => {
-    const live = unitStatus('1800', ctx({ liveTrains: [train('1800'), train('1714')] }), NOW);
+    const live = unitStatus('1060', '1800', ctx({ liveTrains: [train('1800'), train('1714')] }), NOW);
     expect(live.kind).toBe('live');
 
-    const dropped = unitStatus('1800', ctx({ liveTrains: [train('1714')] }), NOW);
+    const dropped = unitStatus('1060', '1800', ctx({ liveTrains: [train('1714')] }), NOW);
     expect(dropped).toMatchObject({
       kind: 'lastSeen',
       line: 'Last seen 12/1 10:28pm · between Salem and Beverly',
@@ -203,40 +204,40 @@ describe('live-aware status', () => {
   });
 
   test('archive/browse mode is never live, even if the cab is in the live set', () => {
-    const s = unitStatus('1800', ctx({ mode: 'playback', liveTrains: [train('1800')] }), NOW);
+    const s = unitStatus('1060', '1800', ctx({ mode: 'playback', liveTrains: [train('1800')] }), NOW);
     expect(s.kind).toBe('lastSeen');
   });
 
   test('a non-plottable live row does not count as reporting', () => {
     const ghost = { ...train('1800'), lat: NaN };
-    expect(unitStatus('1800', ctx({ liveTrains: [ghost] }), NOW).kind).toBe('lastSeen');
+    expect(unitStatus('1060', '1800', ctx({ liveTrains: [ghost] }), NOW).kind).toBe('lastSeen');
   });
 
   test('unpaired unit keeps the no-pairing state', () => {
-    expect(unitStatus(undefined, ctx(), NOW)).toEqual({ kind: 'unpaired' });
-    expect(unitStatus(null, ctx(), NOW)).toEqual({ kind: 'unpaired' });
+    expect(unitStatus('1060', undefined, ctx(), NOW)).toEqual({ kind: 'unpaired' });
+    expect(unitStatus('1060', null, ctx(), NOW)).toEqual({ kind: 'unpaired' });
   });
 
   test('paired cab absent from lastseen -> never observed', () => {
-    expect(unitStatus('1799', ctx(), NOW)).toEqual({ kind: 'neverObserved' });
+    expect(unitStatus('1060', '1799', ctx(), NOW)).toEqual({ kind: 'neverObserved' });
   });
 
   test('"never observed" is only claimed once the feed has actually loaded', () => {
-    expect(unitStatus('1799', ctx({ feed: null, feedState: 'pending' }), NOW)).toEqual({ kind: 'pending' });
-    expect(unitStatus('1799', ctx({ feed: null, feedState: 'unavailable' }), NOW)).toEqual({ kind: 'unavailable' });
+    expect(unitStatus('1060', '1799', ctx({ feed: null, feedState: 'pending' }), NOW)).toEqual({ kind: 'pending' });
+    expect(unitStatus('1060', '1799', ctx({ feed: null, feedState: 'unavailable' }), NOW)).toEqual({ kind: 'unavailable' });
   });
 
-  test('lookups work for labels outside the config cab roster', () => {
-    // 1033 (CapeFLYER's locomotive-registered set) and work loco 9619 are not
-    // cab cars, but the backend tracks every labeled vehicle.
-    expect(DEFAULT_CONFIG.cabCarByLabel['1033']).toBeUndefined();
-    expect(DEFAULT_CONFIG.cabCarByLabel['9619']).toBeUndefined();
+  test('lookups work for every label: locomotive-registered and unknown alike', () => {
+    // 1033 (CapeFLYER's locomotive-registered set) is a locomotive, and 4242 is
+    // in neither roster — the backend tracks every labeled vehicle regardless.
+    expect(classify('1033')).toBe('loco');
+    expect(classify('4242')).toBe('unknown');
 
     const feed = parseLastSeen({
       schema_version: 1,
       cabs: {
         '1033': { time: '2026-11-29T17:05:00-05:00', lat: 41.66, lon: -70.28, route: 'CapeFlyer', prior_station: 'Bourne', next_station: 'Hyannis' },
-        '9619': { time: '2026-11-20T08:15:00-05:00', lat: 42.55, lon: -70.88, next_station: 'Beverly' },
+        '4242': { time: '2026-11-20T08:15:00-05:00', lat: 42.55, lon: -70.88, next_station: 'Beverly' },
       },
     });
     expect(cabStatus('1033', ctx({ feed }), NOW)).toMatchObject({
@@ -244,7 +245,7 @@ describe('live-aware status', () => {
       line: 'Last seen 11/29 5:05pm · between Bourne and Hyannis',
       stale: true,
     });
-    expect(cabStatus('9619', ctx({ feed }), NOW)).toMatchObject({
+    expect(cabStatus('4242', ctx({ feed }), NOW)).toMatchObject({
       kind: 'lastSeen',
       line: 'Last seen 11/20 8:15am · near Beverly',
     });
@@ -324,5 +325,45 @@ describe('shared fetch + 60s cache', () => {
     clock = NOW + 20_000;
     await ensureFresh();
     expect(calls).toHaveLength(2);
+  });
+});
+
+describe('a locomotive is found under its own number too', () => {
+  const feed = parseLastSeen({
+    schema_version: 1,
+    cabs: {
+      // 1029 runs locomotive-registered; cab 1800 is what it happens to be paired to.
+      '1029': { time: '2026-12-01T20:00:00-05:00', lat: 42.63, lon: -71.31, prior_station: 'North Billerica', next_station: 'Lowell' },
+      '1800': { time: '2026-12-01T22:28:00-05:00', lat: 42.55, lon: -70.88, prior_station: 'Salem', next_station: 'Beverly' },
+    },
+  });
+
+  test('an unpaired locomotive-registered unit still has a first-class last-seen row', () => {
+    expect(unitStatus('1029', undefined, ctx({ feed }), NOW)).toMatchObject({
+      kind: 'lastSeen',
+      line: 'Last seen 12/1 8:00pm · between North Billerica and Lowell',
+    });
+  });
+
+  test('live under its own label needs no pairing', () => {
+    const s = unitStatus('1029', undefined, ctx({ feed, liveTrains: [train('1029')] }), NOW);
+    expect(s).toMatchObject({ kind: 'live', train: { cab: '1029' } });
+  });
+
+  test('paired: live under the cab counts, and the newer of the two reports wins', () => {
+    expect(unitStatus('1029', '1800', ctx({ feed, liveTrains: [train('1800')] }), NOW)).toMatchObject({
+      kind: 'live',
+      train: { cab: '1800' },
+    });
+    expect(unitStatus('1029', '1800', ctx({ feed }), NOW)).toMatchObject({
+      kind: 'lastSeen',
+      entry: { cab: '1800' },
+    });
+  });
+
+  test('an unpaired unit with no report of its own keeps the no-pairing state', () => {
+    expect(unitStatus('1030', undefined, ctx({ feed }), NOW)).toEqual({ kind: 'unpaired' });
+    // ...even before the feed has loaded (116 rows must not all say "checking").
+    expect(unitStatus('1030', undefined, ctx({ feed: null, feedState: 'pending' }), NOW)).toEqual({ kind: 'unpaired' });
   });
 });

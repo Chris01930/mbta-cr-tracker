@@ -12,7 +12,7 @@ import { HeartbeatBar } from '../components/HeartbeatBar';
 import { LayerToggles } from '../components/LayerToggles';
 import { InspectCard } from '../components/InspectCard';
 import { PlaybackBar } from '../components/PlaybackBar';
-import { HeritageSheet } from '../components/HeritageSheet';
+import { UnitsSheet } from '../components/UnitsSheet';
 import { DatePickerSheet } from '../components/DatePickerSheet';
 import { StationSheet, type StationTarget } from '../components/StationSheet';
 import { AboutSheet } from '../components/AboutSheet';
@@ -142,7 +142,7 @@ export function MapScreen() {
 
       <RosterSheet visible={rosterOpen} onClose={() => setRosterOpen(false)} />
       <NotTrackingSheet visible={darkOpen} onClose={() => setDarkOpen(false)} />
-      <HeritageSheet visible={heritageOpen} onClose={() => setHeritageOpen(false)} />
+      <UnitsSheet visible={heritageOpen} onClose={() => setHeritageOpen(false)} />
       <DatePickerSheet visible={datesOpen} onClose={() => setDatesOpen(false)} />
       <AboutSheet visible={aboutOpen} onClose={() => setAboutOpen(false)} />
       <StationSheet target={station} onClose={() => setStation(null)} />

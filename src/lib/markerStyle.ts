@@ -27,6 +27,13 @@ export function puckAppearance(color: string, isNonRevenue: boolean, isGhost: bo
   return { backgroundColor: color, borderColor: '#ffffff', chevronColor: '#ffffff', dashed: false };
 }
 
+/**
+ * Accent for a label found in neither roster. An unknown label is fleet news
+ * worth noticing (a new car, a renumbering), so it is highlighted — on the map
+ * badge, in lists and in detail — never hidden as an error.
+ */
+export const UNKNOWN_ACCENT = '#FF7AB6';
+
 /** Heritage loco icon opacity — dimmed for non-revenue movements. */
 export function heritageIconOpacity(isNonRevenue: boolean): number {
   return isNonRevenue ? 0.72 : 1;

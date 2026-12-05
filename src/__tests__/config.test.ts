@@ -4,7 +4,7 @@ import vendored from '../config/config.default.json';
 import { DEFAULT_CONFIG, FALLBACK_ROUTE_COLOR } from '../config/defaults';
 import { getConfig, useConfigStore } from '../config/configStore';
 import { routeColor, routeName, routeShort } from '../constants/routes';
-import { heritageIconUrl, heritageInfo, heritageName, heritageUnits } from '../constants/heritage';
+import { locoInfo, unitIconUrl, unitName } from '../lib/units';
 
 function mockFetchResolved(json: unknown, ok = true) {
   globalThis.fetch = jest.fn().mockResolvedValue({ ok, json: async () => json }) as unknown as typeof fetch;
@@ -28,11 +28,12 @@ describe('runtime config: fetch failure -> fallback', () => {
 
     const cfg = getConfig();
     expect(cfg.source).toBe('default');
-    // Fallback carries the full vendored route list + heritage roster.
+    // Fallback carries the full vendored route list + both rosters.
     expect(cfg.routeFilter).toBe(DEFAULT_CONFIG.routeFilter);
     expect(cfg.routeIds).toContain('CR-NewBedford'); // new route present
     expect(cfg.routeIds).not.toContain('CR-Middleborough'); // retired route absent
-    expect(cfg.heritageUnits).toHaveLength(vendored.heritage_units.length);
+    expect(cfg.locomotives).toHaveLength(vendored.locomotives.units.length);
+    expect(cfg.cabCars).toHaveLength(vendored.cab_cars.units.length);
   });
 });
 
@@ -50,34 +51,37 @@ describe('runtime config: unknown route id renders gracefully', () => {
   });
 });
 
-describe('heritage roster: config is authoritative', () => {
+describe('locomotive roster: config is authoritative', () => {
   test('models come only from config (old hardcoded names are gone)', () => {
     // 1030 was previously mislabeled "HSP46 1030"; config says F40PH-3C.
-    expect(heritageInfo('1030')?.model).toBe('F40PH-3C');
-    expect(heritageName('1030')).toBe('Boston & Maine Minuteman 1030');
+    expect(locoInfo('1030')?.model).toBe('F40PH-3C');
+    expect(unitName('1030')).toBe('Boston & Maine Minuteman 1030');
   });
 
   test('a new unit from config appears end-to-end with zero code changes', async () => {
     const newUnit = {
-      unit: '9999',
+      unit: '9998',
       model: 'TestLoco X',
       scheme: 'Test Livery',
       icon: 'https://trains.chrisnewell.net/icons/9999.png',
     };
-    const liveConfig = { ...vendored, heritage_units: [...vendored.heritage_units, newUnit] };
+    const liveConfig = {
+      ...vendored,
+      locomotives: { ...vendored.locomotives, units: [...vendored.locomotives.units, newUnit] },
+    };
     mockFetchResolved(liveConfig);
 
     await useConfigStore.getState().refresh();
 
     expect(getConfig().source).toBe('live');
     // The roster the UI renders from now includes the new unit...
-    expect(heritageUnits().some((u) => u.unit === '9999')).toBe(true);
+    expect(getConfig().locomotives.some((u) => u.unit === '9998')).toBe(true);
     // ...with its model/scheme/icon sourced from config.
-    expect(heritageInfo('9999')?.model).toBe('TestLoco X');
-    expect(heritageName('9999')).toBe('Test Livery 9999');
-    expect(heritageIconUrl('9999')).toBe(newUnit.icon);
-    // An unknown (unpaired) number still resolves gracefully.
-    expect(heritageIconUrl('4242')).toBeUndefined();
-    expect(heritageName('4242')).toBe('Unit 4242');
+    expect(locoInfo('9998')?.model).toBe('TestLoco X');
+    expect(unitName('9998')).toBe('Test Livery 9998');
+    expect(unitIconUrl('9998')).toBe(newUnit.icon);
+    // An unrostered number still resolves gracefully.
+    expect(locoInfo('4242')).toBeUndefined();
+    expect(unitName('4242')).toBe('Unit 4242');
   });
 });

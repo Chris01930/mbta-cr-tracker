@@ -2,9 +2,11 @@ import React, { useCallback, useEffect, useMemo } from 'react';
 import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { loadPredictions, type PredictionRow } from '../api/mbta';
 import { routeColor, routeShort } from '../constants/routes';
-import { heritageInfo, heritageName, unitCategoryLine } from '../constants/heritage';
-import { displayUnitsForCab, useDisplayedTrains, useStore } from '../state/store';
-import { describeDesignation, isStale, positionLabel, type Designation } from '../lib/consists';
+import { useDisplayedTrains, useStore } from '../state/store';
+import { useConfigStore } from '../config/configStore';
+import { enginesForLabel } from '../lib/pairing';
+import { classify, locoInfo, modelSchemeLine, unitCategoryLine, unitIconUrl, unitName } from '../lib/units';
+import { UNKNOWN_ACCENT } from '../lib/markerStyle';
 import { markIconFailed, useUsableIconUrl } from '../lib/iconFallback';
 import { findByKey, mphLabel, prettyStatus } from '../lib/format';
 import { trainKey, trainTitle } from '../lib/trains';
@@ -13,11 +15,15 @@ import { CabLastReport } from './LastSeen';
 
 /**
  * Bottom inspect card driven by the per-train tap cycle:
- *   stage 1 -> label chip (Cab ### · Trn ##)
- *   stage 2 -> details (destination, status, mph, notable unit if paired)
+ *   stage 1 -> label chip (Cab ### · Trn ## / Loco ### · Trn ## / Unit ###)
+ *   stage 2 -> details (destination, status, mph, the locomotives on it)
  *   stage 3 -> next stops (predictions, auto-loaded on entry)
  *   (tap again dismisses)
  * Tapping the card advances the stage; the marker tap sets/advances too.
+ *
+ * The registered label is classified. A cab's engine comes only from pairing;
+ * a locomotive-registered consist IS its engine, and the pairing is read in
+ * reverse to name the cab on the other end; an unknown label is highlighted.
  */
 export function InspectCard() {
   const trains = useDisplayedTrains();
@@ -26,8 +32,9 @@ export function InspectCard() {
   const stage = useStore((s) => s.inspectStage);
   const cycleInspect = useStore((s) => s.cycleInspect);
   const heritage = useStore((s) => s.heritage);
-  const designations = useStore((s) => s.designations);
   const assignedAt = useStore((s) => s.assignedAt);
+  const primaryByCab = useStore((s) => s.primaryByCab);
+  const config = useConfigStore((s) => s.config);
   const setPrimaryUnit = useStore((s) => s.setPrimaryUnit);
   const focusMap = useStore((s) => s.focusMap);
   const predictions = useStore((s) => s.predictions);
@@ -38,16 +45,21 @@ export function InspectCard() {
 
   const train = findByKey(trains, selectedKey);
 
-  // Which notable units (if any) are assigned to this cab, primary first, plus
-  // the cab's consist designation. Both can exist independently: a designation
-  // with no assignments is valid, and so is an assignment with no designation.
-  const units = useMemo(
-    () => (train?.cab ? displayUnitsForCab({ heritage, assignedAt, designations }, train.cab) : []),
-    [train?.cab, heritage, assignedAt, designations],
+  // What the label is, and which locomotives are known to be on the consist
+  // (lead first). For a locomotive-registered train the label itself leads and
+  // `pairedCab` is the cab on the other end, when a pairing names one.
+  const label = train?.cab ?? null;
+  const kind = label ? classify(label, config) : 'unknown';
+  const { engines: units, pairedCab } = useMemo(
+    () =>
+      label
+        ? enginesForLabel(label, kind === 'loco', heritage, assignedAt, primaryByCab)
+        : { engines: [] as string[], pairedCab: null },
+    [label, kind, heritage, assignedAt, primaryByCab],
   );
-  const designation: Designation | undefined = train?.cab ? designations[train.cab] : undefined;
   const primaryUnit = units[0];
-  const unitInfo = heritageInfo(primaryUnit);
+  const unitInfo = locoInfo(primaryUnit, config);
+  const selfInfo = kind === 'loco' && label ? locoInfo(label, config) : undefined;
 
   const onLoadStops = useCallback(async () => {
     // Bulk-load predictions for every visible trip once (cached by tripId), so
@@ -102,28 +114,23 @@ export function InspectCard() {
           </View>
         )}
 
-        {/* Notable-unit tag (whenever assigned, from stage 1). The category
-            label leads, so lease power reads "LEASE POWER · …". With two units
-            assigned the tag names the primary and counts the rest. */}
-        {primaryUnit && (
-          <View style={styles.heritageTag}>
-            <Text style={styles.heritageText}>
-              {(unitInfo?.categoryLabel ?? 'Notable unit').toUpperCase()} · {heritageName(primaryUnit)}
-              {units.length > 1 ? ` +${units.length - 1}` : ''}
-            </Text>
+        {/* Unknown label (whenever selected): in neither roster — worth noticing. */}
+        {!!label && kind === 'unknown' && (
+          <View style={styles.unknownTag}>
+            <Text style={styles.unknownText}>UNKNOWN LABEL · not in the cab or locomotive roster</Text>
           </View>
         )}
 
-        {/* Designation badge — coexists with the notable-unit tag, and shows
-            even when no unit is assigned to the consist. */}
-        {designation && (
-          <View style={[styles.consistTag, isStale(designation.markedAt) && styles.consistTagStale]}>
-            <Text
-              style={[styles.consistText, isStale(designation.markedAt) && styles.consistTextStale]}
-            >
-              {describeDesignation(designation)}
+        {/* Locomotive tag (whenever one is identified, from stage 1). A notable
+            unit leads with its category ("LEASE POWER · …"); a regular one is
+            tagged plainly. With two engines it names the lead and counts the
+            rest. */}
+        {primaryUnit && (
+          <View style={[styles.heritageTag, !unitInfo?.notable && styles.regularTag]}>
+            <Text style={[styles.heritageText, !unitInfo?.notable && styles.regularText]}>
+              {(unitInfo?.notable ? unitInfo.categoryLabel : 'Locomotive').toUpperCase()} · {unitName(primaryUnit, config)}
+              {units.length > 1 ? ` +${units.length - 1}` : ''}
             </Text>
-            {!!designation.note && <Text style={styles.consistNote}>{designation.note}</Text>}
           </View>
         )}
 
@@ -140,22 +147,33 @@ export function InspectCard() {
             <Detail label="Destination" value={train.dest ?? '—'} />
             <Detail label="Status" value={prettyStatus(train.status)} />
             <Detail label="Speed" value={mphLabel(train.spd)} />
+            {/* Locomotive-registered: what the engine is, and the cab riding
+                the other end (reverse pairing lookup). */}
+            {kind === 'loco' && (
+              <>
+                {!!modelSchemeLine(selfInfo) && <Detail label="Locomotive" value={modelSchemeLine(selfInfo)} />}
+                <Detail
+                  label="Cab"
+                  value={pairedCab ? `Cab ${pairedCab}` : 'Cab unknown — locomotive-registered consist'}
+                />
+              </>
+            )}
           </View>
         )}
 
-        {/* Each assigned unit gets its own line, primary first. */}
+        {/* Each identified locomotive gets its own line, lead first. */}
         {stage >= 2 && units.length > 0 && (
           <View style={styles.unitLines}>
             {units.map((u, i) => (
               <UnitLine
                 key={u}
                 unit={u}
-                position={designation?.positions[u]}
-                isPrimary={i === 0}
-                // Swapping the primary only means anything when two icons
-                // compete for one marker, and only a designation can hold two.
-                canSwap={units.length > 1 && !!designation && i !== 0}
-                onMakePrimary={() => train.cab && setPrimaryUnit(train.cab, u)}
+                isPrimary={units.length > 1 && i === 0}
+                // Choosing the lead only means anything when two paired units
+                // compete for one cab's marker. On a locomotive-registered
+                // consist the registered engine always leads.
+                canSwap={kind !== 'loco' && units.length > 1 && i !== 0}
+                onMakePrimary={() => label && setPrimaryUnit(label, u)}
               />
             ))}
           </View>
@@ -202,32 +220,25 @@ export function InspectCard() {
 }
 
 /**
- * One assigned unit: icon chip (when it has usable artwork), number, model,
- * scheme, category, owner, and its position tag when the consist records one —
- * e.g. "1002 · F40PH-3C · Rolling Stock Solutions · Lease power · RSTX · OB end".
+ * One identified locomotive: icon chip (when its art loads), number, model,
+ * scheme, category and owner — e.g.
+ * "1002 · F40PH-3C · Rolling Stock Solutions · Lease power · RSTX".
  */
 function UnitLine({
   unit,
-  position,
   isPrimary,
   canSwap,
   onMakePrimary,
 }: {
   unit: string;
-  position?: string;
   isPrimary: boolean;
   canSwap: boolean;
   onMakePrimary: () => void;
 }) {
-  const info = heritageInfo(unit);
-  const iconUrl = useUsableIconUrl(info?.icon);
+  const info = locoInfo(unit);
+  const iconUrl = useUsableIconUrl(unitIconUrl(unit));
 
-  const detail = [
-    info?.model,
-    info?.scheme,
-    info ? unitCategoryLine(info) : undefined,
-    position ? positionLabel(position as never) : undefined,
-  ]
+  const detail = [info?.model, info?.scheme, info ? unitCategoryLine(info) : undefined]
     .filter(Boolean)
     .join(' · ');
 
@@ -246,15 +257,15 @@ function UnitLine({
       <View style={styles.unitLineText}>
         <Text style={styles.unitLineNum}>
           {unit}
-          {isPrimary && <Text style={styles.primaryTag}> · primary</Text>}
+          {isPrimary && <Text style={styles.primaryTag}> · lead icon</Text>}
         </Text>
         <Text style={styles.unitLineMeta} numberOfLines={2}>
-          {detail || 'Not on the roster'}
+          {detail || 'Not on the locomotive roster'}
         </Text>
       </View>
       {canSwap && (
         <TouchableOpacity onPress={onMakePrimary} hitSlop={8} style={styles.makePrimaryBtn}>
-          <Text style={styles.makePrimaryText}>Make primary</Text>
+          <Text style={styles.makePrimaryText}>Make lead</Text>
         </TouchableOpacity>
       )}
     </View>
@@ -342,25 +353,20 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
   },
   heritageText: { color: '#F5C518', fontSize: 12, fontWeight: '700' },
-  consistTag: {
+  // A regular (non-notable) identified locomotive: same tag, quieter color.
+  regularTag: { backgroundColor: 'rgba(93,173,226,0.15)', borderColor: '#5DADE2' },
+  regularText: { color: '#5DADE2' },
+  unknownTag: {
     marginTop: 8,
     alignSelf: 'flex-start',
-    backgroundColor: 'rgba(93,173,226,0.15)',
-    borderColor: '#5DADE2',
+    backgroundColor: 'rgba(255,122,182,0.14)',
+    borderColor: UNKNOWN_ACCENT,
     borderWidth: 1,
     borderRadius: 6,
     paddingHorizontal: 8,
     paddingVertical: 3,
   },
-  // Softened once past 14 days: still shown, but visibly asking to be confirmed.
-  consistTagStale: {
-    backgroundColor: 'rgba(149,165,166,0.12)',
-    borderColor: 'rgba(149,165,166,0.55)',
-    borderStyle: 'dashed',
-  },
-  consistText: { color: '#5DADE2', fontSize: 12, fontWeight: '700' },
-  consistTextStale: { color: '#95A5A6', fontWeight: '600' },
-  consistNote: { color: '#8A909B', fontSize: 11, marginTop: 2, fontStyle: 'italic' },
+  unknownText: { color: UNKNOWN_ACCENT, fontSize: 12, fontWeight: '800' },
 
   unitLines: { marginTop: 10, gap: 8 },
   unitLine: { flexDirection: 'row', alignItems: 'center' },

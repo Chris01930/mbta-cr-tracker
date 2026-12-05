@@ -1,4 +1,5 @@
 import type { Train } from '../types';
+import { labelTitle } from './units';
 
 /**
  * Stable tracking identity for a train: cab label when present, else the
@@ -18,9 +19,13 @@ export function trainLabel(t: Train): string {
   return t.cab ?? t.vid ?? 'Ghost';
 }
 
-/** Full display title used in the inspect chip. */
+/**
+ * Full display title used in the inspect chip. The registered label is usually
+ * a cab car but sometimes the locomotive itself, so the prefix follows its
+ * classification: "Cab 1812 · Trn 58" / "Loco 1029 · Trn 3045" / "Unit 9999 · …".
+ */
 export function trainTitle(t: Train): string {
-  if (t.cab) return `Cab ${t.cab} · Trn ${t.train ?? '—'}`;
+  if (t.cab) return `${labelTitle(t.cab)} · Trn ${t.train ?? '—'}`;
   return t.vid ? `Ghost ${t.vid}` : 'Ghost';
 }
 
@@ -34,9 +39,10 @@ export interface VisibilityFilter {
   revenue: boolean;
   nonRevenue: boolean;
   /**
-   * "Notable only": when set, ONLY trains whose cab label is in this set are
-   * visible (the cabs that currently carry an assigned notable unit) — every
-   * other train is hidden, on top of the class flags above. Absent/null = off.
+   * "Notable only": when set, ONLY trains whose registered label is in this
+   * set are visible (notable locomotives running under their own number, and
+   * cabs paired to one) — every other train is hidden, on top of the class
+   * flags above. Absent/null = off.
    */
   onlyCabs?: ReadonlySet<string> | null;
 }

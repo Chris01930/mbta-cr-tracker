@@ -17,8 +17,10 @@ import { coarseAgoLabel, formatShortTimestamp, formatTimestamp } from './time';
  * pairing may itself be stale — so everything here is labeled as the CAB's
  * report, never the unit's.
  *
- * Lookups are by raw label and deliberately NOT limited to the config cab
- * roster: the feed also tracks locomotive-registered sets and one-off labels.
+ * Lookups are by raw label and work for EVERY label — cab, locomotive and
+ * unknown alike (classify the feed's keys with the same rules as live labels).
+ * A locomotive-registered unit's own entry is first-class: for a set like 1029
+ * it is the only record there is.
  */
 
 export interface LastSeenEntry {
@@ -203,14 +205,41 @@ export function cabStatus(cab: string, ctx: LiveContext, nowMs: number = Date.no
 export type UnitStatus = { kind: 'unpaired' } | CabStatus;
 
 /**
- * A notable unit's status line source: an unpaired unit keeps the no-pairing
- * state; a paired one follows its cab.
+ * A locomotive's status line source. A unit can be found two ways, and both
+ * count:
+ *
+ *   - under its OWN number, when its consist is locomotive-registered — no
+ *     pairing needed;
+ *   - under the cab it is paired to.
+ *
+ * Live under either label wins. Otherwise the most recent last-seen report of
+ * the two is shown. With neither, an unpaired unit keeps the no-pairing state
+ * and a paired one falls back to its cab's never-observed / pending state.
  */
 export function unitStatus(
+  unit: string,
   pairedCab: string | null | undefined,
   ctx: LiveContext,
   nowMs: number = Date.now(),
 ): UnitStatus {
+  const labels = pairedCab ? [unit, pairedCab] : [unit];
+
+  for (const label of labels) {
+    const train = liveTrainForCab(label, ctx);
+    if (train) return { kind: 'live', train };
+  }
+
+  if (ctx.feed) {
+    const feed = ctx.feed;
+    const entry = labels
+      .map((label) => feed.cabs[label])
+      .filter((e): e is LastSeenEntry => !!e)
+      .sort((a, b) => b.timeMs - a.timeMs)[0];
+    if (entry) {
+      return { kind: 'lastSeen', entry, line: lastSeenLine(entry, nowMs), stale: isLastSeenStale(entry, nowMs) };
+    }
+  }
+
   if (!pairedCab) return { kind: 'unpaired' };
   return cabStatus(pairedCab, ctx, nowMs);
 }

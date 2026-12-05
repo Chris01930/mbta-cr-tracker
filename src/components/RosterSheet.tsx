@@ -1,6 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import { FlatList, Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { notableCabs, useStore } from '../state/store';
+import { notableLabels, useStore } from '../state/store';
+import { useConfigStore } from '../config/configStore';
+import { classify } from '../lib/units';
+import { UNKNOWN_ACCENT } from '../lib/markerStyle';
 import { routeColor, routeShort } from '../constants/routes';
 import { trainTitle } from '../lib/trains';
 import { buildRoster, filterRoster, rosterCounts, type RosterFilter } from '../lib/roster';
@@ -20,17 +23,18 @@ export function RosterSheet({ visible, onClose }: { visible: boolean; onClose: (
   const setPlaybackIndex = useStore((s) => s.setPlaybackIndex);
   const notableOnly = useStore((s) => s.notableOnly);
   const heritage = useStore((s) => s.heritage);
+  const config = useConfigStore((s) => s.config);
   const [filter, setFilter] = useState<RosterFilter>('all');
 
   // Source: whole archived day in history, else the live session's frames + now.
   const roster = useMemo(() => {
     const all =
       mode === 'playback' ? buildRoster(playbackDay?.frames ?? []) : buildRoster(liveFrames, liveTrains);
-    // "Notable only" hides every train not carrying an assigned unit here too.
+    // "Notable only" hides every train without a notable locomotive here too.
     if (!notableOnly) return all;
-    const cabs = notableCabs(heritage);
-    return all.filter((r) => !!r.train.cab && cabs.has(r.train.cab));
-  }, [mode, playbackDay, liveFrames, liveTrains, notableOnly, heritage]);
+    const labels = notableLabels(heritage, config.locomotives);
+    return all.filter((r) => !!r.train.cab && labels.has(r.train.cab));
+  }, [mode, playbackDay, liveFrames, liveTrains, notableOnly, heritage, config.locomotives]);
 
   const counts = useMemo(() => rosterCounts(roster), [roster]);
   const rows = useMemo(() => filterRoster(roster, filter), [roster, filter]);
@@ -108,6 +112,12 @@ export function RosterSheet({ visible, onClose }: { visible: boolean; onClose: (
                     </Text>
                   </View>
                   <View style={styles.tags}>
+                    {/* A label in neither roster is fleet news — flag it. */}
+                    {!!t.cab && classify(t.cab, config) === 'unknown' && (
+                      <View style={[styles.tag, styles.unknownTag]}>
+                        <Text style={[styles.tagText, styles.unknownText]}>UNKNOWN</Text>
+                      </View>
+                    )}
                     {t.isGhost && (
                       <View style={[styles.tag, styles.ghostTag]}>
                         <Text style={[styles.tagText, styles.ghostText]}>GHOST</Text>
@@ -172,6 +182,8 @@ const styles = StyleSheet.create({
   ghostText: { color: '#8FE0EC' },
   nonRevTag: { borderColor: '#F5A623', backgroundColor: 'rgba(245,166,35,0.12)' },
   nonRevText: { color: '#F5C77E' },
+  unknownTag: { borderColor: UNKNOWN_ACCENT, backgroundColor: 'rgba(255,122,182,0.14)' },
+  unknownText: { color: UNKNOWN_ACCENT },
   tagText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.5 },
   note: { color: '#8A909B', fontSize: 13, marginTop: 24, textAlign: 'center' },
 });

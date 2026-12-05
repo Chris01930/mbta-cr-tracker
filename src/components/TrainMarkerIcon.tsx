@@ -1,33 +1,38 @@
 import React from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
-import { heritageIconUrl } from '../constants/heritage';
+import { unitIconUrl } from '../lib/units';
 import { markIconFailed, useUsableIconUrl } from '../lib/iconFallback';
-import { heritageIconOpacity, puckAppearance } from '../lib/markerStyle';
+import { UNKNOWN_ACCENT, heritageIconOpacity, puckAppearance } from '../lib/markerStyle';
 
 /**
  * Visual for a single train marker.
  *
  * - Standard train: a route-colored chevron pointing along the vehicle's
  *   bearing.
- * - Consist paired to a notable unit: the unit's loco icon (a hosted PNG loaded
- *   by URL; React Native caches it by URI) instead of the chevron, upright.
- * - Paired to a unit with no usable artwork (no `icon` in config, or an `icon`
- *   whose URL fails): the standard chevron. Never a broken image.
+ * - Consist with an IDENTIFIED locomotive (a unit paired to its cab, or a
+ *   consist registered under the locomotive's own number): that unit's icon —
+ *   its own livery art, else the generic for its model, else the default — a
+ *   hosted PNG loaded by URL (React Native caches it by URI), upright.
+ * - Identified, but the icon URL fails to load (generic art is still being
+ *   drawn): the standard chevron. Never a broken image.
+ * - Unpaired cab: the standard chevron. A cab label alone identifies no
+ *   engine, so it never gets a generic locomotive icon.
  *
- * The label below ALWAYS shows the cab car number — the icon conveys which
- * notable unit is on the consist, the badge conveys the cab.
+ * The badge below ALWAYS shows the registered label. A label in neither roster
+ * gets an accent badge with a "?" — unknown labels are worth noticing.
  */
 
 interface Props {
   color: string;
   bearing: number | null;
-  label: string; // cab number / ghost id — always shown
-  unit?: string | null; // the PRIMARY notable unit, when one is assigned
-  /** Units assigned beyond the primary; >0 draws a "+N" chip. */
+  label: string; // registered label / ghost id — always shown
+  unit?: string | null; // the LEAD identified locomotive, when there is one
+  /** Identified locomotives beyond the lead; >0 draws a "+N" chip. */
   extraUnits?: number;
   selected?: boolean;
   isNonRevenue?: boolean; // deadhead / equipment move — render distinctly
   isGhost?: boolean; // no cab/trip — dashed ring
+  isUnknown?: boolean; // label in neither roster — accent badge
 }
 
 export function TrainMarkerIcon({
@@ -39,8 +44,9 @@ export function TrainMarkerIcon({
   selected,
   isNonRevenue = false,
   isGhost = false,
+  isUnknown = false,
 }: Props) {
-  const iconUrl = useUsableIconUrl(heritageIconUrl(unit));
+  const iconUrl = useUsableIconUrl(unitIconUrl(unit));
   const puck = puckAppearance(color, isNonRevenue, isGhost);
 
   return (
@@ -78,9 +84,9 @@ export function TrainMarkerIcon({
           </View>
         </View>
       )}
-      <View style={styles.badge}>
-        <Text style={styles.badgeText} numberOfLines={1}>
-          {label}
+      <View style={[styles.badge, isUnknown && styles.badgeUnknown]}>
+        <Text style={[styles.badgeText, isUnknown && styles.badgeTextUnknown]} numberOfLines={1}>
+          {isUnknown ? `? ${label}` : label}
         </Text>
       </View>
     </View>
@@ -169,4 +175,6 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   badgeText: { color: '#fff', fontSize: 10, fontWeight: '700' },
+  badgeUnknown: { backgroundColor: UNKNOWN_ACCENT, borderWidth: 1, borderColor: 'rgba(0,0,0,0.6)' },
+  badgeTextUnknown: { color: '#0E0F12', fontWeight: '900' },
 });

@@ -11,22 +11,20 @@ import type { DarkTrip } from '../lib/notTracking';
 import type { VisibilityFilter } from '../lib/trains';
 import type { DayFrames, Frame, HeartbeatState, Train } from '../types';
 import {
-  assignOutcome,
-  canReduceCapacity,
-  capacityFor,
-  newDesignation,
-  orderedUnitsOnCab,
-  primaryUnitForCab,
-  prunePositions,
+  displayUnits,
+  migrateDesignations,
+  pairUnit,
   unitsOnCab,
+  unpairUnit,
   type AssignedAt,
-  type AssignOutcome,
-  type ConsistKind,
-  type Designation,
-  type Designations,
   type HeritagePairs,
-  type PositionTag,
-} from '../lib/consists';
+  type LegacyConsistStore,
+  type PairOutcome,
+  type PairResolution,
+  type PrimaryByCab,
+} from '../lib/pairing';
+import { useConfigStore } from '../config/configStore';
+import type { UnitInfo } from '../config/schema';
 
 export type AppMode = 'live' | 'playback';
 export type { HeritagePairs };
@@ -36,21 +34,22 @@ export type { HeritagePairs };
  * then the stream (or polls) are the source of truth. Frame snapshots are
  * committed ~1/min into a capped history for scrub/trails.
  *
- * Notable-unit assignment is unit number -> cab label, persisted on-device
- * (mirrors the web app's localStorage key `crHeritage`). Consist designations
- * live in a SEPARATE key rather than reshaping that one: an install with no
- * designations behaves exactly as it did before, so existing single pairings
- * migrate untouched, and a cab's capacity is derived rather than stored.
+ * Pairing is unit number -> cab label, persisted on-device (mirrors the web
+ * app's localStorage key `crHeritage`). A cab may carry up to two units — two
+ * entries pointing at the same cab. Assignment order and the chosen lead unit
+ * live in a small sidecar so the pairing key itself keeps its original shape.
  */
 
 const HERITAGE_STORAGE_KEY = 'crHeritage';
-const CONSISTS_STORAGE_KEY = 'crConsists.v1';
+/** Pre-v6 sidecar (sandwich/doubleheader designations) — read once, migrated. */
+const LEGACY_CONSISTS_KEY = 'crConsists.v1';
+const PAIRING_META_KEY = 'crPairingMeta.v1';
 const LAYER_PREFS_KEY = 'layerPrefs.v1';
 
-/** Everything the consist sidecar persists. */
-interface ConsistStore {
-  designations: Designations;
+/** Everything the pairing sidecar persists. */
+interface PairingMeta {
   assignedAt: AssignedAt;
+  primaryByCab: PrimaryByCab;
 }
 
 interface AppState {
@@ -97,10 +96,11 @@ interface AppState {
   predictionsAsOf: number | null;
   predictionsLoading: boolean;
 
-  // Notable-unit assignment (unit -> cab) + consist designations (by cab)
+  // Pairing (unit -> cab; up to two units per cab), assignment order, and the
+  // unit whose icon leads the marker on a two-unit cab.
   heritage: HeritagePairs;
-  designations: Designations;
   assignedAt: AssignedAt;
+  primaryByCab: PrimaryByCab;
 
   // Map layer toggles (persisted)
   showTrails: boolean; // movement history lines
@@ -114,8 +114,8 @@ interface AppState {
   notableOnly: boolean;
 
   // Actions
-  hydrateHeritage: () => Promise<void>;
-  hydrateConsists: () => Promise<void>;
+  /** Load pairings + sidecar, migrating pre-v6 consist designations once. */
+  hydratePairings: () => Promise<void>;
   // Playback
   enterPlayback: (date: string, day: DayFrames) => void;
   setPlaybackLoading: (date: string) => void;
@@ -139,23 +139,15 @@ interface AppState {
   setPredictionsLoading: (loading: boolean) => void;
   setNotTracking: (rows: DarkTrip[]) => void;
   /**
-   * Assign a unit to a cab, enforcing that cab's capacity. Returns the outcome
-   * so the CALLER can prompt — the store must not own UI decisions, and an
-   * over-capacity assignment is a question ("mark this cab as a sandwich or a
-   * doubleheader?"), not a failure to swallow. Only 'ok' mutates state.
+   * Attach a unit to a cab. An occupied cab is a question, not a failure: with
+   * no `resolution` the outcome says what to ask ("replace, or add as a second
+   * locomotive?" / "which unit does it replace?") and nothing changes. The
+   * store never owns that UI decision. Only 'ok' mutates state.
    */
-  pairHeritage: (unit: string, cab: string) => AssignOutcome;
+  pairHeritage: (unit: string, cab: string, resolution?: PairResolution) => PairOutcome;
+  /** Detach one unit; any other unit on the same cab stays. */
   unpairHeritage: (unit: string) => void;
-  /** Create or re-kind a designation. Blocked if it would shed an assignment. */
-  setDesignation: (cab: string, kind: ConsistKind) => DesignationResult;
-  /** Delete a designation outright. Blocked while 2 units are assigned. */
-  removeDesignation: (cab: string) => DesignationResult;
-  /** Edit the freeform locos / position tags / note of an existing designation. */
-  updateDesignation: (
-    cab: string,
-    patch: Partial<Pick<Designation, 'locos' | 'positions' | 'note'>>,
-  ) => void;
-  /** Choose which assigned unit's icon leads the marker. */
+  /** Choose which attached unit's icon leads the marker. */
   setPrimaryUnit: (cab: string, unit: string) => void;
   toggleTrails: () => void;
   toggleRoutes: () => void;
@@ -175,11 +167,6 @@ export interface MapFocus {
   seq: number;
 }
 
-/** Outcome of a designation edit; 'blocked' never mutates state. */
-export type DesignationResult =
-  | { status: 'ok' }
-  | { status: 'blocked'; cab: string; assigned: string[]; capacity: number };
-
 type LayerPrefs = Pick<
   AppState,
   'showTrails' | 'showRoutes' | 'showStations' | 'showGhosts' | 'showRevenue' | 'showNonRevenue' | 'notableOnly'
@@ -195,39 +182,26 @@ const DEFAULT_LAYER_PREFS: LayerPrefs = {
   notableOnly: false,
 };
 
-/** Capacity a cab falls back to once its designation is removed. */
-const CAPACITY_AFTER_REMOVAL = 1;
-
 function persistHeritage(heritage: HeritagePairs): void {
   void AsyncStorage.setItem(HERITAGE_STORAGE_KEY, JSON.stringify(heritage));
 }
 
-function persistConsists(s: Pick<AppState, 'designations' | 'assignedAt'>): void {
-  const payload: ConsistStore = { designations: s.designations, assignedAt: s.assignedAt };
-  void AsyncStorage.setItem(CONSISTS_STORAGE_KEY, JSON.stringify(payload));
+function persistMeta(s: Pick<AppState, 'assignedAt' | 'primaryByCab'>): void {
+  const payload: PairingMeta = { assignedAt: s.assignedAt, primaryByCab: s.primaryByCab };
+  void AsyncStorage.setItem(PAIRING_META_KEY, JSON.stringify(payload));
 }
 
-/**
- * When a unit leaves a cab, clear it as that cab's primary so the marker falls
- * back to whoever remains. The designation itself is untouched.
- */
-function clearPrimaryIfUnassigned(
-  designations: Designations,
+/** Drop sidecar entries that no longer describe a live pairing. */
+function pruneMeta(
   heritage: HeritagePairs,
-  unit: string,
-): Designations {
-  const out: Designations = {};
-  let changed = false;
-  for (const [cab, d] of Object.entries(designations)) {
-    if (d.primaryUnit === unit && heritage[unit] !== cab) {
-      const { primaryUnit: _dropped, ...rest } = d;
-      out[cab] = rest;
-      changed = true;
-    } else {
-      out[cab] = d;
-    }
-  }
-  return changed ? out : designations;
+  assignedAt: AssignedAt,
+  primaryByCab: PrimaryByCab,
+): PairingMeta {
+  const at: AssignedAt = {};
+  for (const [unit, t] of Object.entries(assignedAt)) if (unit in heritage) at[unit] = t;
+  const primary: PrimaryByCab = {};
+  for (const [cab, unit] of Object.entries(primaryByCab)) if (heritage[unit] === cab) primary[cab] = unit;
+  return { assignedAt: at, primaryByCab: primary };
 }
 
 function persistLayerPrefs(s: AppState): void {
@@ -267,30 +241,43 @@ export const useStore = create<AppState>((set, get) => ({
   predictionsLoading: false,
   notTracking: [],
   heritage: {},
-  designations: {},
   assignedAt: {},
+  primaryByCab: {},
   ...DEFAULT_LAYER_PREFS,
 
-  hydrateHeritage: async () => {
+  hydratePairings: async () => {
+    let heritage: HeritagePairs = {};
     try {
       const raw = await AsyncStorage.getItem(HERITAGE_STORAGE_KEY);
-      if (raw) set({ heritage: JSON.parse(raw) as HeritagePairs });
+      if (raw) heritage = JSON.parse(raw) as HeritagePairs;
     } catch {
       // ignore corrupt/missing storage
     }
-  },
 
-  hydrateConsists: async () => {
-    // Absent (every install before this feature) leaves designations empty, so
-    // every cab has a capacity of one and prior pairings behave unchanged.
+    let meta: PairingMeta = { assignedAt: {}, primaryByCab: {} };
     try {
-      const raw = await AsyncStorage.getItem(CONSISTS_STORAGE_KEY);
-      if (!raw) return;
-      const parsed = JSON.parse(raw) as Partial<ConsistStore>;
-      set({ designations: parsed.designations ?? {}, assignedAt: parsed.assignedAt ?? {} });
+      const raw = await AsyncStorage.getItem(PAIRING_META_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<PairingMeta>;
+        meta = { assignedAt: parsed.assignedAt ?? {}, primaryByCab: parsed.primaryByCab ?? {} };
+      } else {
+        // First launch on this build: fold any stored sandwich/doubleheader
+        // designations into plain dual pairings, then retire the old key.
+        const legacyRaw = await AsyncStorage.getItem(LEGACY_CONSISTS_KEY);
+        if (legacyRaw) {
+          const migrated = migrateDesignations(heritage, JSON.parse(legacyRaw) as LegacyConsistStore);
+          heritage = migrated.heritage;
+          meta = { assignedAt: migrated.assignedAt, primaryByCab: migrated.primaryByCab };
+          await AsyncStorage.setItem(HERITAGE_STORAGE_KEY, JSON.stringify(heritage));
+          await AsyncStorage.setItem(PAIRING_META_KEY, JSON.stringify(meta));
+          await AsyncStorage.removeItem(LEGACY_CONSISTS_KEY);
+        }
+      }
     } catch {
-      // ignore corrupt storage — designations are advisory, never load-bearing
+      // ignore corrupt sidecar — ordering/primary are advisory, never load-bearing
     }
+
+    set({ heritage, ...pruneMeta(heritage, meta.assignedAt, meta.primaryByCab) });
   },
 
   setPlaybackLoading: (date) =>
@@ -398,99 +385,36 @@ export const useStore = create<AppState>((set, get) => ({
   setPredictionsLoading: (loading) => set({ predictionsLoading: loading }),
   setNotTracking: (rows) => set({ notTracking: rows }),
 
-  pairHeritage: (unit, cab) => {
+  pairHeritage: (unit, cab, resolution) => {
     const s = get();
-    const outcome = assignOutcome(s.heritage, s.designations, unit, cab);
+    const { outcome, heritage } = pairUnit(s.heritage, unit, cab, resolution);
     if (outcome.status !== 'ok') return outcome; // caller prompts; nothing changes
 
-    // A unit is on at most one cab, so this move also frees its previous one.
-    // Units already on the target stay put — capacity was checked above.
-    const heritage: HeritagePairs = { ...s.heritage, [unit]: cab };
-    const assignedAt: AssignedAt = { ...s.assignedAt, [unit]: Date.now() };
-    set({ heritage, assignedAt });
+    const meta = pruneMeta(heritage, { ...s.assignedAt, [unit]: Date.now() }, s.primaryByCab);
+    set({ heritage, ...meta });
     persistHeritage(heritage);
-    persistConsists(get());
+    persistMeta(meta);
     return outcome;
   },
 
-  unpairHeritage: (unit) =>
-    set((s) => {
-      const heritage = { ...s.heritage };
-      delete heritage[unit];
-      const assignedAt = { ...s.assignedAt };
-      delete assignedAt[unit];
-
-      // Drop a stale primary pointer, but keep the designation itself: the
-      // consist is still a sandwich whether or not a unit is assigned to it.
-      const designations = clearPrimaryIfUnassigned(s.designations, heritage, unit);
-
-      persistHeritage(heritage);
-      persistConsists({ ...s, designations, assignedAt });
-      return { heritage, assignedAt, designations };
-    }),
-
-  setDesignation: (cab, kind) => {
+  unpairHeritage: (unit) => {
     const s = get();
-    const existing = s.designations[cab];
-    // Both kinds hold two, so re-kinding never sheds an assignment today; the
-    // guard is written against capacity so a future kind can't quietly break it.
-    if (!canReduceCapacity(s.heritage, cab, capacityFor(newDesignation(cab, kind, 0)))) {
-      return {
-        status: 'blocked',
-        cab,
-        assigned: unitsOnCab(s.heritage, cab),
-        capacity: capacityFor(existing),
-      };
-    }
-
-    const designation: Designation = existing
-      ? { ...existing, kind, positions: prunePositions(existing.positions, kind) }
-      : newDesignation(cab, kind, Date.now());
-    const designations = { ...s.designations, [cab]: designation };
-    set({ designations });
-    persistConsists(get());
-    return { status: 'ok' };
+    const heritage = unpairUnit(s.heritage, unit);
+    if (heritage === s.heritage) return;
+    // A cab that loses its lead unit falls back to whoever remains.
+    const meta = pruneMeta(heritage, s.assignedAt, s.primaryByCab);
+    set({ heritage, ...meta });
+    persistHeritage(heritage);
+    persistMeta(meta);
   },
 
-  removeDesignation: (cab) => {
+  setPrimaryUnit: (cab, unit) => {
     const s = get();
-    // Removing drops capacity to one: refuse rather than silently unassign.
-    if (!canReduceCapacity(s.heritage, cab, CAPACITY_AFTER_REMOVAL)) {
-      return {
-        status: 'blocked',
-        cab,
-        assigned: unitsOnCab(s.heritage, cab),
-        capacity: CAPACITY_AFTER_REMOVAL,
-      };
-    }
-    const designations = { ...s.designations };
-    delete designations[cab];
-    set({ designations });
-    persistConsists(get());
-    return { status: 'ok' };
+    if (!unitsOnCab(s.heritage, cab).includes(unit)) return;
+    const primaryByCab = { ...s.primaryByCab, [cab]: unit };
+    set({ primaryByCab });
+    persistMeta({ assignedAt: s.assignedAt, primaryByCab });
   },
-
-  updateDesignation: (cab, patch) =>
-    set((s) => {
-      const existing = s.designations[cab];
-      if (!existing) return s;
-      const next: Designation = { ...existing, ...patch };
-      // Keep tags consistent with the kind even if a caller passes stray ones.
-      next.positions = prunePositions(next.positions, next.kind);
-      const designations = { ...s.designations, [cab]: next };
-      persistConsists({ ...s, designations });
-      return { designations };
-    }),
-
-  setPrimaryUnit: (cab, unit) =>
-    set((s) => {
-      const existing = s.designations[cab];
-      // Primary only means anything for a designated cab holding two units.
-      if (!existing || !unitsOnCab(s.heritage, cab).includes(unit)) return s;
-      const designations = { ...s.designations, [cab]: { ...existing, primaryUnit: unit } };
-      persistConsists({ ...s, designations });
-      return { designations };
-    }),
 
   toggleTrails: () => {
     set((s) => ({ showTrails: !s.showTrails }));
@@ -522,9 +446,9 @@ export const useStore = create<AppState>((set, get) => ({
       const notableOnly = !s.notableOnly;
       // Turning it on hides every other train — don't leave the inspect card
       // open on one that just disappeared from the map.
-      const selectedCab = s.selectedKey?.startsWith('cab:') ? s.selectedKey.slice(4) : null;
-      const hidesSelection =
-        notableOnly && !!s.selectedKey && !(selectedCab && Object.values(s.heritage).includes(selectedCab));
+      const selectedLabel = s.selectedKey?.startsWith('cab:') ? s.selectedKey.slice(4) : null;
+      const visible = notableLabels(s.heritage, getConfig().locomotives);
+      const hidesSelection = notableOnly && !!s.selectedKey && !(selectedLabel && visible.has(selectedLabel));
       return hidesSelection ? { notableOnly, selectedKey: null, inspectStage: 0 } : { notableOnly };
     });
     persistLayerPrefs(get());
@@ -566,14 +490,30 @@ export function unitsByCab(heritage: HeritagePairs): Record<string, string[]> {
   return out;
 }
 
-/** The cabs that currently carry at least one assigned notable unit. */
-export function notableCabs(heritage: HeritagePairs): Set<string> {
-  return new Set(Object.values(heritage));
+/**
+ * The vehicle labels that count as "notable" right now — what the Notable-only
+ * filter keeps. Driven strictly by `notable: true` on locomotive roster
+ * entries; category is never consulted, and a pairing alone is not enough.
+ *
+ *   - every notable locomotive's own number (it may be the registered label)
+ *   - every cab a notable locomotive is paired to
+ *   - any other unit sharing such a cab (it may be the registered label of the
+ *     same consist)
+ */
+export function notableLabels(heritage: HeritagePairs, locomotives: UnitInfo[]): Set<string> {
+  const notable = new Set(locomotives.filter((u) => u.notable).map((u) => u.unit));
+  const out = new Set(notable);
+  for (const [unit, cab] of Object.entries(heritage)) {
+    if (!notable.has(unit)) continue;
+    out.add(cab);
+    for (const other of unitsOnCab(heritage, cab)) out.add(other);
+  }
+  return out;
 }
 
 /**
  * The shared train-visibility filter (markers, trails, counts): the class
- * toggles, plus the notable-cab restriction when "Notable only" is on.
+ * toggles, plus the notable restriction when "Notable only" is on.
  */
 export function useVisibilityFilter(): VisibilityFilter {
   const ghosts = useStore((s) => s.showGhosts);
@@ -581,21 +521,24 @@ export function useVisibilityFilter(): VisibilityFilter {
   const nonRevenue = useStore((s) => s.showNonRevenue);
   const notableOnly = useStore((s) => s.notableOnly);
   const heritage = useStore((s) => s.heritage);
+  const locomotives = useConfigStore((s) => s.config.locomotives);
   return useMemo(
-    () => ({ ghosts, revenue, nonRevenue, onlyCabs: notableOnly ? notableCabs(heritage) : null }),
-    [ghosts, revenue, nonRevenue, notableOnly, heritage],
+    () => ({
+      ghosts,
+      revenue,
+      nonRevenue,
+      onlyCabs: notableOnly ? notableLabels(heritage, locomotives) : null,
+    }),
+    [ghosts, revenue, nonRevenue, notableOnly, heritage, locomotives],
   );
 }
 
-/** The units on a cab in assignment order, primary first. */
+/** The units on a cab for display: chosen lead first, then assignment order. */
 export function displayUnitsForCab(
-  s: Pick<AppState, 'heritage' | 'assignedAt' | 'designations'>,
+  s: Pick<AppState, 'heritage' | 'assignedAt' | 'primaryByCab'>,
   cab: string,
 ): string[] {
-  const ordered = orderedUnitsOnCab(s.heritage, s.assignedAt, cab);
-  const primary = primaryUnitForCab(s.heritage, s.assignedAt, s.designations, cab);
-  if (!primary) return ordered;
-  return [primary, ...ordered.filter((u) => u !== primary)];
+  return displayUnits(s.heritage, s.assignedAt, s.primaryByCab, cab);
 }
 
 /** The frame currently shown in playback mode (or undefined). */

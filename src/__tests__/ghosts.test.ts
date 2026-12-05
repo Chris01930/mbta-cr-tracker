@@ -40,7 +40,10 @@ describe('ghosts: frames path (vid identity)', () => {
     expect(trainKey(g2)).toBe('vid:1935');
 
     // Display names.
-    expect(trainTitle(normal)).toBe('Cab 1500 · Trn 5');
+    // 1500 is in neither roster, so it is titled as an unknown unit.
+    expect(trainTitle(normal)).toBe('Unit 1500 · Trn 5');
+    expect(trainTitle({ ...normal, cab: '1800' })).toBe('Cab 1800 · Trn 5');
+    expect(trainTitle({ ...normal, cab: '1029' })).toBe('Loco 1029 · Trn 5');
     expect(trainTitle(g1)).toBe('Ghost 1934');
     expect(trainLabel(g2)).toBe('1935');
 

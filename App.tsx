@@ -16,8 +16,7 @@ import { configureNotifications, ensureNotifyPermission } from './src/lib/notify
  * 60s keyless polling otherwise.
  */
 export default function App() {
-  const hydrateHeritage = useStore((s) => s.hydrateHeritage);
-  const hydrateConsists = useStore((s) => s.hydrateConsists);
+  const hydratePairings = useStore((s) => s.hydratePairings);
   const hydrateLayerPrefs = useStore((s) => s.hydrateLayerPrefs);
   const hydrateConfig = useConfigStore((s) => s.hydrate);
   const refreshConfig = useConfigStore((s) => s.refresh);
@@ -28,12 +27,11 @@ export default function App() {
   useEffect(() => {
     void hydrateConfig();
     void refreshConfig();
-    void hydrateHeritage();
-    void hydrateConsists();
+    void hydratePairings();
     void hydrateLayerPrefs();
     configureNotifications();
     void ensureNotifyPermission();
-  }, [hydrateConfig, refreshConfig, hydrateHeritage, hydrateConsists, hydrateLayerPrefs]);
+  }, [hydrateConfig, refreshConfig, hydratePairings, hydrateLayerPrefs]);
 
   // Start the live session (seed + stream-or-poll + watchdog).
   useLiveSession();

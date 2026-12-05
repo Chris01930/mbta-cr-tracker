@@ -1,13 +1,22 @@
 import { useEffect, useRef } from 'react';
 import { useStore } from '../state/store';
-import { heritageName } from '../constants/heritage';
+import { unitName } from '../lib/units';
+import { useConfigStore } from '../config/configStore';
 import { routeName } from '../constants/routes';
-import { heritageMessage, heritageSightings, newHeritageArrivals, sightingKey } from '../lib/heritageWatch';
+import {
+  heritageMessage,
+  heritageSightings,
+  newHeritageArrivals,
+  shouldAnnounce,
+  sightingKey,
+} from '../lib/heritageWatch';
 import { ensureNotifyPermission, presentNotification } from '../lib/notify';
 
 /**
- * Fires a local notification when a heritage locomotive newly appears in the
- * live feed. "New" is per live session: the first live poll after entering live
+ * Fires a local notification when a locomotive worth announcing newly appears
+ * in the live feed: a notable unit (paired to a cab, or running under its own
+ * number), or any unit the user paired — unless "Notable only" is on, which
+ * limits alerts to notable units. "New" is per live session: the first live poll after entering live
  * mode is a silent baseline (locos already out don't alert), and each cab is
  * announced at most once until the user leaves and re-enters live mode.
  *
@@ -18,6 +27,8 @@ export function useHeritageNotifications(): void {
   const mode = useStore((s) => s.mode);
   const trains = useStore((s) => s.trains);
   const heritage = useStore((s) => s.heritage);
+  const notableOnly = useStore((s) => s.notableOnly);
+  const config = useConfigStore((s) => s.config);
 
   const seen = useRef<Set<string>>(new Set());
   const baselined = useRef(false);
@@ -32,7 +43,9 @@ export function useHeritageNotifications(): void {
 
   useEffect(() => {
     if (mode !== 'live') return;
-    const sightings = heritageSightings(trains, heritage);
+    // Everything identified is tracked as seen (so toggling the filter later
+    // doesn't replay old arrivals); only the announce-worthy ones alert.
+    const sightings = heritageSightings(trains, heritage, config);
 
     // First live pass: record what's already out, announce nothing.
     if (!baselined.current) {
@@ -41,16 +54,17 @@ export function useHeritageNotifications(): void {
       return;
     }
 
-    const arrivals = newHeritageArrivals(sightings, seen.current);
+    const fresh = newHeritageArrivals(sightings, seen.current);
+    for (const s of fresh) seen.current.add(sightingKey(s));
+    const arrivals = fresh.filter((s) => shouldAnnounce(s, notableOnly));
     if (arrivals.length === 0) return;
-    for (const s of arrivals) seen.current.add(sightingKey(s));
 
     void (async () => {
       if (!(await ensureNotifyPermission())) return;
       for (const s of arrivals) {
-        const { title, body } = heritageMessage(heritageName(s.unit), routeName(s.route), s.dest);
+        const { title, body } = heritageMessage(unitName(s.unit), routeName(s.route), s.dest);
         await presentNotification(title, body);
       }
     })();
-  }, [mode, trains, heritage]);
+  }, [mode, trains, heritage, notableOnly, config]);
 }

@@ -1,0 +1,1179 @@
+{
+  "schema_version": 6,
+  "updated": "2026-12-05",
+  "comment": "Authoritative runtime config for trains.chrisnewell.net clients (web + mobile). Served from CloudFront with Cache-Control: public, max-age=300. Clients should cache the last good copy and fall back to their baked-in defaults if this file is unreachable.",
+  "endpoints": {
+    "frames_base": "https://trains.chrisnewell.net/frames/",
+    "mbta_api": "https://api-v3.mbta.com",
+    "icons_base": "https://trains.chrisnewell.net/icons/",
+    "lastseen": "https://trains.chrisnewell.net/lastseen.json"
+  },
+  "routes": [
+    {
+      "id": "CR-Newburyport",
+      "name": "Newburyport/Rockport Line",
+      "color": "#4b7bd6"
+    },
+    {
+      "id": "CR-Fitchburg",
+      "name": "Fitchburg Line",
+      "color": "#8757c9"
+    },
+    {
+      "id": "CR-Lowell",
+      "name": "Lowell Line",
+      "color": "#2fa4a8"
+    },
+    {
+      "id": "CR-Haverhill",
+      "name": "Haverhill Line",
+      "color": "#c9a227"
+    },
+    {
+      "id": "CR-Worcester",
+      "name": "Framingham/Worcester Line",
+      "color": "#e0a028"
+    },
+    {
+      "id": "CR-Franklin",
+      "name": "Franklin/Foxboro Line",
+      "color": "#3aa676"
+    },
+    {
+      "id": "CR-Needham",
+      "name": "Needham Line",
+      "color": "#b0578f"
+    },
+    {
+      "id": "CR-Providence",
+      "name": "Providence/Stoughton Line",
+      "color": "#d95555"
+    },
+    {
+      "id": "CR-NewBedford",
+      "name": "Fall River/New Bedford Line",
+      "color": "#5b8c3e"
+    },
+    {
+      "id": "CR-Kingston",
+      "name": "Kingston Line",
+      "color": "#7d6bd9"
+    },
+    {
+      "id": "CR-Greenbush",
+      "name": "Greenbush Line",
+      "color": "#3fa0c9"
+    },
+    {
+      "id": "CR-Fairmount",
+      "name": "Fairmount Line",
+      "color": "#c96a3f"
+    },
+    {
+      "id": "CR-Foxboro",
+      "name": "Foxboro Event Service",
+      "color": "#8a8f3c",
+      "event_service": true
+    },
+    {
+      "id": "CapeFlyer",
+      "name": "CapeFLYER",
+      "color": "#2d7f9e",
+      "seasonal": true,
+      "hidden_in_route_listing": true
+    }
+  ],
+  "live": {
+    "poll_interval_sec": 60,
+    "stream_watchdog_sec": 60,
+    "stale_after_sec": 120,
+    "frame_commit_interval_sec": 60,
+    "max_session_frames": 600
+  },
+  "trails": {
+    "gap_break_min": 15,
+    "max_implied_mph": 90,
+    "max_hop_mi": 7,
+    "break_on_route_change": true
+  },
+  "attribution": {
+    "data": "Route, schedule, and vehicle data provided by the MBTA / MassDOT. This project is not affiliated with or endorsed by the MBTA.",
+    "map": "Basemap © OpenStreetMap contributors"
+  },
+  "unit_categories": {
+    "heritage": "Heritage livery",
+    "commemorative": "Commemorative scheme",
+    "lease": "Lease power",
+    "custom": "Custom / other",
+    "regular": "Standard fleet livery",
+    "work": "Work / non-revenue power"
+  },
+  "mbta_keys": {
+    "web_stream": "",
+    "mobile_stream": "",
+    "comment": "Per-app MBTA v3 streaming keys (one key per app per MBTA policy). Fill before deploying. Empty = client falls back to keyless 60s polling. Rotation = edit + redeploy config only; propagates to all clients within max-age (300s)."
+  },
+  "cab_cars": {
+    "comment": "Authoritative control cab car roster (schema v6) -- same per-unit object style as locomotives. Fields: unit (required); model, mfg, scheme, category, icon, note, notable, retired (optional -- add attributes to a unit as needed; a new unit needs only 'unit', fill the rest in later). retired:true -> gray out / sort last in pickers. Populate the app's cab pickers from these units; keep a free-text escape hatch for labels not yet rostered.",
+    "units": [
+      {
+        "unit": "1634",
+        "model": "Comet cab (single-level)",
+        "note": "reported retired mid-2025; observed back in revenue service Aug 13 - Sep 9 2026 (south side)"
+      },
+      {
+        "unit": "1700",
+        "model": "CTC-4",
+        "mfg": "Kawasaki"
+      },
+      {
+        "unit": "1701",
+        "model": "CTC-4",
+        "mfg": "Kawasaki"
+      },
+      {
+        "unit": "1702",
+        "model": "CTC-4",
+        "mfg": "Kawasaki"
+      },
+      {
+        "unit": "1703",
+        "model": "CTC-4",
+        "mfg": "Kawasaki"
+      },
+      {
+        "unit": "1704",
+        "model": "CTC-4",
+        "mfg": "Kawasaki"
+      },
+      {
+        "unit": "1705",
+        "model": "CTC-4",
+        "mfg": "Kawasaki"
+      },
+      {
+        "unit": "1706",
+        "model": "CTC-4",
+        "mfg": "Kawasaki"
+      },
+      {
+        "unit": "1707",
+        "model": "CTC-4",
+        "mfg": "Kawasaki"
+      },
+      {
+        "unit": "1708",
+        "model": "CTC-4",
+        "mfg": "Kawasaki"
+      },
+      {
+        "unit": "1709",
+        "model": "CTC-4",
+        "mfg": "Kawasaki"
+      },
+      {
+        "unit": "1710",
+        "model": "CTC-4",
+        "mfg": "Kawasaki",
+        "retired": true
+      },
+      {
+        "unit": "1711",
+        "model": "CTC-4",
+        "mfg": "Kawasaki"
+      },
+      {
+        "unit": "1712",
+        "model": "CTC-4",
+        "mfg": "Kawasaki"
+      },
+      {
+        "unit": "1713",
+        "model": "CTC-4",
+        "mfg": "Kawasaki"
+      },
+      {
+        "unit": "1714",
+        "model": "CTC-4",
+        "mfg": "Kawasaki"
+      },
+      {
+        "unit": "1715",
+        "model": "CTC-4",
+        "mfg": "Kawasaki"
+      },
+      {
+        "unit": "1716",
+        "model": "CTC-4",
+        "mfg": "Kawasaki"
+      },
+      {
+        "unit": "1717",
+        "model": "CTC-4",
+        "mfg": "Kawasaki"
+      },
+      {
+        "unit": "1718",
+        "model": "CTC-4",
+        "mfg": "Kawasaki"
+      },
+      {
+        "unit": "1719",
+        "model": "CTC-4",
+        "mfg": "Kawasaki"
+      },
+      {
+        "unit": "1720",
+        "model": "CTC-4",
+        "mfg": "Kawasaki"
+      },
+      {
+        "unit": "1721",
+        "model": "CTC-4",
+        "mfg": "Kawasaki"
+      },
+      {
+        "unit": "1722",
+        "model": "CTC-4",
+        "mfg": "Kawasaki"
+      },
+      {
+        "unit": "1723",
+        "model": "CTC-4",
+        "mfg": "Kawasaki"
+      },
+      {
+        "unit": "1724",
+        "model": "CTC-4",
+        "mfg": "Kawasaki"
+      },
+      {
+        "unit": "1800",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1801",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1802",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1803",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1804",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1805",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1806",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1807",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1808",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1809",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1810",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1811",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1812",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1813",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1814",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1815",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1816",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1817",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1818",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1819",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1820",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1821",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1822",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1823",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1824",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1825",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1826",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1827",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1828",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1829",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1830",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1831",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1832",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1833",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1834",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1835",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1836",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1837",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1838",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1839",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1840",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1841",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1842",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1843",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1844",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1845",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1846",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1847",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1848",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1849",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1850",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1851",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1852",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1853",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1854",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1855",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1856",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1857",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1858",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1859",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1860",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1861",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1862",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1863",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1864",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1865",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1866",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1867",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1868",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1869",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      },
+      {
+        "unit": "1870",
+        "model": "CTC-5",
+        "mfg": "Hyundai Rotem"
+      }
+    ]
+  },
+  "locomotives": {
+    "comment": "Authoritative locomotive roster (schema v6) -- ALL locomotives live here; the former heritage_units section is folded in. Cab car and locomotive numbers never overlap, so classify any API vehicle label in one step: unit in cab_cars.units -> control cab (pair it to identify the locomotive, as today); unit in locomotives.units -> the consist is locomotive-registered (reverse-lookup the pairing to identify the cab for the detail screen, and show the locomotive's icon directly -- no pairing needed for identity); in neither -> UNKNOWN, highlight it in the UI. Per-unit fields: unit, model (required); scheme, category, owner, icon, note, notable, retired (optional). notable:true -> include when the app's notable-only filter is on; absent means false. category defaults to 'regular' when absent. retired:true -> gray out / sort last. Icon resolution: unit.icon -> icons[model] -> icons.default. Verified against the published fleet and 140+ days of archive 2026-12-05.",
+    "icons": {
+      "F40PH-3C": "https://trains.chrisnewell.net/icons/png/512/generic-f40ph3c.png",
+      "GP40MC": "https://trains.chrisnewell.net/icons/png/512/generic-gp40mc.png",
+      "GP40MC-3": "https://trains.chrisnewell.net/icons/png/512/generic-gp40mc.png",
+      "HSP46": "https://trains.chrisnewell.net/icons/png/512/generic-hsp46.png",
+      "default": "https://trains.chrisnewell.net/icons/png/512/generic-loco.png"
+    },
+    "units": [
+      {
+        "unit": "010",
+        "model": "MP36PH-3C",
+        "note": "ex-Utah Transit; rarely in revenue service"
+      },
+      {
+        "unit": "011",
+        "model": "MP36PH-3C",
+        "note": "ex-Utah Transit; rarely in revenue service"
+      },
+      {
+        "unit": "1001",
+        "model": "F40PH-3C",
+        "scheme": "Rolling Stock Solutions - MBTA wrap",
+        "category": "lease",
+        "owner": "RSTX",
+        "icon": "https://trains.chrisnewell.net/icons/png/512/mbta-1001-mbta.png",
+        "notable": true
+      },
+      {
+        "unit": "1002",
+        "model": "F40PH-3C",
+        "scheme": "Rolling Stock Solutions - MBTA wrap",
+        "category": "lease",
+        "owner": "RSTX",
+        "icon": "https://trains.chrisnewell.net/icons/png/512/mbta-1002-mbta.png",
+        "notable": true
+      },
+      {
+        "unit": "1003",
+        "model": "F40PH-3C",
+        "scheme": "Rolling Stock Solutions",
+        "category": "lease",
+        "owner": "RSTX",
+        "icon": "https://trains.chrisnewell.net/icons/png/512/mbta-1003-rss.png",
+        "notable": true
+      },
+      {
+        "unit": "1005",
+        "model": "F40PH-3C",
+        "scheme": "Rolling Stock Solutions - gray primer",
+        "category": "lease",
+        "owner": "RSTX",
+        "icon": "https://trains.chrisnewell.net/icons/png/512/mbta-1005-primer.png",
+        "notable": true
+      },
+      {
+        "unit": "1006",
+        "model": "F40PH-3C",
+        "scheme": "Rolling Stock Solutions - gray primer",
+        "category": "lease",
+        "owner": "RSTX",
+        "icon": "https://trains.chrisnewell.net/icons/png/512/mbta-1006-primer.png",
+        "notable": true
+      },
+      {
+        "unit": "1008",
+        "model": "F40PH-3C",
+        "scheme": "Rolling Stock Solutions - gray primer",
+        "category": "lease",
+        "owner": "RSTX",
+        "icon": "https://trains.chrisnewell.net/icons/png/512/mbta-1008-primer.png",
+        "notable": true
+      },
+      {
+        "unit": "1025",
+        "model": "F40PH-3C"
+      },
+      {
+        "unit": "1026",
+        "model": "F40PH-3C"
+      },
+      {
+        "unit": "1027",
+        "model": "F40PH-3C"
+      },
+      {
+        "unit": "1028",
+        "model": "F40PH-3C"
+      },
+      {
+        "unit": "1029",
+        "model": "F40PH-3C",
+        "scheme": "Christmas",
+        "category": "commemorative",
+        "icon": "https://trains.chrisnewell.net/icons/png/512/mbta-1029-xmas.png",
+        "notable": true
+      },
+      {
+        "unit": "1030",
+        "model": "F40PH-3C",
+        "scheme": "Boston & Maine Minuteman",
+        "category": "heritage",
+        "icon": "https://trains.chrisnewell.net/icons/png/512/mbta-1030.png",
+        "notable": true
+      },
+      {
+        "unit": "1031",
+        "model": "F40PH-3C"
+      },
+      {
+        "unit": "1032",
+        "model": "F40PH-3C"
+      },
+      {
+        "unit": "1033",
+        "model": "F40PH-3C",
+        "note": "Operation Lifesaver unit; CapeFLYER power summer 2026"
+      },
+      {
+        "unit": "1034",
+        "model": "F40PH-3C"
+      },
+      {
+        "unit": "1035",
+        "model": "F40PH-3C",
+        "note": "Operation Lifesaver unit"
+      },
+      {
+        "unit": "1036",
+        "model": "F40PH-3C",
+        "scheme": "New York Central lightning stripe",
+        "category": "heritage",
+        "icon": "https://trains.chrisnewell.net/icons/png/512/mbta-1036.png",
+        "notable": true
+      },
+      {
+        "unit": "1050",
+        "model": "F40PH-3C"
+      },
+      {
+        "unit": "1051",
+        "model": "F40PH-3C"
+      },
+      {
+        "unit": "1052",
+        "model": "F40PH-3C"
+      },
+      {
+        "unit": "1053",
+        "model": "F40PH-3C"
+      },
+      {
+        "unit": "1054",
+        "model": "F40PH-3C"
+      },
+      {
+        "unit": "1055",
+        "model": "F40PH-3C"
+      },
+      {
+        "unit": "1056",
+        "model": "F40PH-3C"
+      },
+      {
+        "unit": "1057",
+        "model": "F40PH-3C"
+      },
+      {
+        "unit": "1058",
+        "model": "F40PH-3C"
+      },
+      {
+        "unit": "1059",
+        "model": "F40PH-3C"
+      },
+      {
+        "unit": "1060",
+        "model": "F40PH-3C",
+        "scheme": "Christmas",
+        "category": "commemorative",
+        "icon": "https://trains.chrisnewell.net/icons/png/512/mbta-1060-xmas.png",
+        "notable": true
+      },
+      {
+        "unit": "1061",
+        "model": "F40PH-3C"
+      },
+      {
+        "unit": "1062",
+        "model": "F40PH-3C"
+      },
+      {
+        "unit": "1063",
+        "model": "F40PH-3C"
+      },
+      {
+        "unit": "1064",
+        "model": "F40PH-3C"
+      },
+      {
+        "unit": "1065",
+        "model": "F40PH-3C"
+      },
+      {
+        "unit": "1066",
+        "model": "F40PH-3C"
+      },
+      {
+        "unit": "1067",
+        "model": "F40PH-3C"
+      },
+      {
+        "unit": "1068",
+        "model": "F40PH-3C"
+      },
+      {
+        "unit": "1069",
+        "model": "F40PH-3C"
+      },
+      {
+        "unit": "1070",
+        "model": "F40PH-3C"
+      },
+      {
+        "unit": "1071",
+        "model": "F40PHM-3C",
+        "scheme": "New York, New Haven and Hartford McGinnis",
+        "category": "heritage",
+        "icon": "https://trains.chrisnewell.net/icons/png/512/mbta-1071.png",
+        "notable": true
+      },
+      {
+        "unit": "1072",
+        "model": "F40PHM-3C",
+        "scheme": "Boston and Maine McGinnis",
+        "category": "heritage",
+        "icon": "https://trains.chrisnewell.net/icons/png/512/mbta-1072.png",
+        "notable": true
+      },
+      {
+        "unit": "1073",
+        "model": "F40PH-3C",
+        "retired": true
+      },
+      {
+        "unit": "1074",
+        "model": "F40PH-3C"
+      },
+      {
+        "unit": "1075",
+        "model": "F40PH-3C"
+      },
+      {
+        "unit": "1115",
+        "model": "GP40MC"
+      },
+      {
+        "unit": "1116",
+        "model": "GP40MC"
+      },
+      {
+        "unit": "1117",
+        "model": "GP40MC"
+      },
+      {
+        "unit": "1118",
+        "model": "GP40MC"
+      },
+      {
+        "unit": "1119",
+        "model": "GP40MC"
+      },
+      {
+        "unit": "1120",
+        "model": "GP40MC"
+      },
+      {
+        "unit": "1121",
+        "model": "GP40MC"
+      },
+      {
+        "unit": "1122",
+        "model": "GP40MC"
+      },
+      {
+        "unit": "1123",
+        "model": "GP40MC"
+      },
+      {
+        "unit": "1124",
+        "model": "GP40MC"
+      },
+      {
+        "unit": "1125",
+        "model": "GP40MC-3",
+        "scheme": "Blue MassDOT",
+        "category": "heritage",
+        "icon": "https://trains.chrisnewell.net/icons/png/512/mbta-1125.png",
+        "notable": true
+      },
+      {
+        "unit": "1126",
+        "model": "GP40MC"
+      },
+      {
+        "unit": "1127",
+        "model": "GP40MC"
+      },
+      {
+        "unit": "1128",
+        "model": "GP40MC-3",
+        "scheme": "MBTA New Haven",
+        "category": "heritage",
+        "icon": "https://trains.chrisnewell.net/icons/png/512/mbta-1128.png",
+        "notable": true
+      },
+      {
+        "unit": "1129",
+        "model": "GP40MC-3",
+        "scheme": "MBTA Classic",
+        "category": "heritage",
+        "icon": "https://trains.chrisnewell.net/icons/png/512/mbta-1129.png",
+        "notable": true
+      },
+      {
+        "unit": "1130",
+        "model": "GP40MC-3",
+        "scheme": "MBTA Purple/Gold",
+        "category": "heritage",
+        "icon": "https://trains.chrisnewell.net/icons/png/512/mbta-1130.png",
+        "notable": true
+      },
+      {
+        "unit": "1131",
+        "model": "GP40MC"
+      },
+      {
+        "unit": "1132",
+        "model": "GP40MC"
+      },
+      {
+        "unit": "1133",
+        "model": "GP40MC"
+      },
+      {
+        "unit": "1134",
+        "model": "GP40MC"
+      },
+      {
+        "unit": "1135",
+        "model": "GP40MC"
+      },
+      {
+        "unit": "1136",
+        "model": "GP40MC-3",
+        "scheme": "Blue MassDOT",
+        "category": "heritage",
+        "icon": "https://trains.chrisnewell.net/icons/png/512/mbta-1136.png",
+        "notable": true
+      },
+      {
+        "unit": "1137",
+        "model": "GP40MC-3",
+        "scheme": "Blue MassDOT",
+        "category": "heritage",
+        "icon": "https://trains.chrisnewell.net/icons/png/512/mbta-1137.png",
+        "notable": true
+      },
+      {
+        "unit": "1138",
+        "model": "GP40MC"
+      },
+      {
+        "unit": "1139",
+        "model": "GP40MC"
+      },
+      {
+        "unit": "1776",
+        "model": "GP40MC-3",
+        "scheme": "America 250",
+        "category": "commemorative",
+        "icon": "https://trains.chrisnewell.net/icons/png/512/mbta-1776.png",
+        "notable": true,
+        "note": "America 250 commemorative; renumbered from the GP40MC fleet"
+      },
+      {
+        "unit": "2000",
+        "model": "HSP46"
+      },
+      {
+        "unit": "2001",
+        "model": "HSP46"
+      },
+      {
+        "unit": "2002",
+        "model": "HSP46"
+      },
+      {
+        "unit": "2003",
+        "model": "HSP46"
+      },
+      {
+        "unit": "2004",
+        "model": "HSP46"
+      },
+      {
+        "unit": "2005",
+        "model": "HSP46"
+      },
+      {
+        "unit": "2006",
+        "model": "HSP46"
+      },
+      {
+        "unit": "2007",
+        "model": "HSP46"
+      },
+      {
+        "unit": "2008",
+        "model": "HSP46"
+      },
+      {
+        "unit": "2009",
+        "model": "HSP46"
+      },
+      {
+        "unit": "2010",
+        "model": "HSP46"
+      },
+      {
+        "unit": "2011",
+        "model": "HSP46"
+      },
+      {
+        "unit": "2012",
+        "model": "HSP46"
+      },
+      {
+        "unit": "2013",
+        "model": "HSP46"
+      },
+      {
+        "unit": "2014",
+        "model": "HSP46"
+      },
+      {
+        "unit": "2015",
+        "model": "HSP46"
+      },
+      {
+        "unit": "2016",
+        "model": "HSP46"
+      },
+      {
+        "unit": "2017",
+        "model": "HSP46"
+      },
+      {
+        "unit": "2018",
+        "model": "HSP46"
+      },
+      {
+        "unit": "2019",
+        "model": "HSP46"
+      },
+      {
+        "unit": "2020",
+        "model": "HSP46"
+      },
+      {
+        "unit": "2021",
+        "model": "HSP46"
+      },
+      {
+        "unit": "2022",
+        "model": "HSP46"
+      },
+      {
+        "unit": "2023",
+        "model": "HSP46"
+      },
+      {
+        "unit": "2024",
+        "model": "HSP46"
+      },
+      {
+        "unit": "2025",
+        "model": "HSP46"
+      },
+      {
+        "unit": "2026",
+        "model": "HSP46"
+      },
+      {
+        "unit": "2027",
+        "model": "HSP46"
+      },
+      {
+        "unit": "2028",
+        "model": "HSP46"
+      },
+      {
+        "unit": "2029",
+        "model": "HSP46"
+      },
+      {
+        "unit": "2030",
+        "model": "HSP46"
+      },
+      {
+        "unit": "2031",
+        "model": "HSP46"
+      },
+      {
+        "unit": "2032",
+        "model": "HSP46"
+      },
+      {
+        "unit": "2033",
+        "model": "HSP46"
+      },
+      {
+        "unit": "2034",
+        "model": "HSP46"
+      },
+      {
+        "unit": "2035",
+        "model": "HSP46"
+      },
+      {
+        "unit": "2036",
+        "model": "HSP46"
+      },
+      {
+        "unit": "2037",
+        "model": "HSP46"
+      },
+      {
+        "unit": "2038",
+        "model": "HSP46"
+      },
+      {
+        "unit": "2039",
+        "model": "HSP46"
+      },
+      {
+        "unit": "3247",
+        "model": "GP40",
+        "category": "work",
+        "note": "maintenance-of-way"
+      },
+      {
+        "unit": "3248",
+        "model": "3GS21B",
+        "category": "work",
+        "note": "switcher"
+      },
+      {
+        "unit": "3249",
+        "model": "3GS21B",
+        "category": "work",
+        "note": "switcher"
+      },
+      {
+        "unit": "9619",
+        "model": "work locomotive",
+        "category": "work",
+        "note": "MassDOT work fleet; led a revenue Beverly short-turn 2026-11-24"
+      }
+    ]
+  }
+}
