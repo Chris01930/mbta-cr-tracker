@@ -1,5 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   FlatList,
   Image,
@@ -15,12 +16,20 @@ import {
 import { routeShort } from '../constants/routes';
 import type { UnitInfo } from '../config/schema';
 import { useConfigStore } from '../config/configStore';
-import { useDisplayedTrains, useStore } from '../state/store';
+import { downloadPairingSnapshot, useDisplayedTrains, useStore } from '../state/store';
 import { cabPickerRows } from '../lib/cabCars';
 import { markIconFailed, useUsableIconUrl } from '../lib/iconFallback';
 import { liveTrainForCab } from '../lib/lastSeen';
 import { UNKNOWN_ACCENT } from '../lib/markerStyle';
-import { orderedUnitsOnCab, unitsOnCab, type HeritagePairs } from '../lib/pairing';
+import {
+  cabsOf,
+  orderedUnitsOnCab,
+  unitsOnCab,
+  type HeritagePairs,
+  type PairingProvenance,
+  type ProvenanceByUnit,
+} from '../lib/pairing';
+import { importSummaryLine, provenanceLine } from '../lib/pairingSnapshot';
 import { dedupeTrains, trainTitle } from '../lib/trains';
 import {
   classify,
@@ -36,6 +45,7 @@ import {
 import { useEnsureLastSeen, useUnitStatus } from '../hooks/useLastSeen';
 import { CabRosterRow, RETIRED_TEXT_COLOR } from './CabRosterRow';
 import { CabLastReport, CabStatusLine, LiveLocationLine, UnitStatusLine } from './LastSeen';
+import { PairingBadge, PairingBadges } from './PairingBadge';
 
 /**
  * The units manager: every locomotive, the notable ones, and every cab.
@@ -48,6 +58,10 @@ import { CabLastReport, CabStatusLine, LiveLocationLine, UnitStatusLine } from '
  *   Cabs          — the cab roster (`cab_cars.units`) with each cab's attached
  *                   unit(s) and live / last-seen state; free text looks up any
  *                   other label.
+ *
+ * "Download pairings from Lightning Stripes" replaces every pairing with the
+ * community snapshot — only on an explicit tap, and only after a destructive
+ * confirmation. Each paired row carries a source chip (yours vs "LS").
  *
  * Pairing is unit -> cab, and a cab can carry two units. Pairing onto a cab
  * that already has one asks "replace it, or add as a second locomotive?"; a
@@ -66,9 +80,18 @@ const VIEW_LABEL: Record<SheetView, string> = {
   cabs: 'Cabs',
 };
 
+/** The exact overwrite warning shown before every download. */
+export const DOWNLOAD_CONFIRM_MESSAGE =
+  'This will replace ALL pairings — including ones you set yourself — with the latest Lightning Stripes community snapshot. Continue?';
+
+const NO_CABS: string[] = [];
+
 export function UnitsSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const heritage = useStore((s) => s.heritage);
   const assignedAt = useStore((s) => s.assignedAt);
+  const provenance = useStore((s) => s.provenance);
+  const lastImport = useStore((s) => s.lastImport);
+  const [downloading, setDownloading] = useState(false);
   const pairHeritage = useStore((s) => s.pairHeritage);
   const unpairHeritage = useStore((s) => s.unpairHeritage);
   const selectKey = useStore((s) => s.selectKey);
@@ -96,7 +119,7 @@ export function UnitsSheet({ visible, onClose }: { visible: boolean; onClose: ()
   // fallback line appears).
   const offlinePairedCabs = useMemo(
     () =>
-      [...new Set(Object.values(heritage))]
+      [...new Set(Object.values(heritage).flat())]
         .filter((cab) => !liveTrainForCab(cab, { mode, liveTrains }))
         .sort()
         .join(','),
@@ -190,6 +213,34 @@ export function UnitsSheet({ visible, onClose }: { visible: boolean; onClose: ()
     );
   };
 
+  /**
+   * Fetch, parse and reduce the whole snapshot, then swap the store in one
+   * step. Any failure leaves the pairings exactly as they were.
+   */
+  const runDownload = async () => {
+    setDownloading(true);
+    try {
+      const summary = await downloadPairingSnapshot();
+      Alert.alert('Pairings imported', importSummaryLine(summary));
+    } catch {
+      Alert.alert(
+        'Download failed',
+        'Could not download the Lightning Stripes snapshot. Your pairings were not changed.',
+      );
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  /** Every download is preceded by the overwrite warning — no exceptions. */
+  const confirmDownload = () => {
+    if (downloading) return;
+    Alert.alert('Replace all pairings?', DOWNLOAD_CONFIRM_MESSAGE, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Replace', style: 'destructive', onPress: () => void runDownload() },
+    ]);
+  };
+
   /** Center the map on a last reported position and get out of the way. */
   const centerOn = useCallback(
     (lat: number, lon: number, label: string) => {
@@ -234,8 +285,9 @@ export function UnitsSheet({ visible, onClose }: { visible: boolean; onClose: ()
     <UnitRow
       unit={item}
       rich={rich}
-      cab={heritage[item.unit]}
+      cabs={heritage[item.unit] ?? NO_CABS}
       partners={partnersOf(heritage, item.unit)}
+      provenance={provenance[item.unit]}
       onOpen={() => setDetailUnit(item.unit)}
       onAssign={() => openPicker(item.unit)}
       onUnassign={() => unpairHeritage(item.unit)}
@@ -269,6 +321,27 @@ export function UnitsSheet({ visible, onClose }: { visible: boolean; onClose: ()
                   </TouchableOpacity>
                 );
               })}
+            </View>
+          )}
+
+          {!inSubview && (
+            <View style={styles.downloadBlock}>
+              <TouchableOpacity
+                testID="ls-download"
+                style={[styles.downloadBtn, downloading && styles.rowDisabled]}
+                disabled={downloading}
+                onPress={confirmDownload}
+              >
+                {downloading && <ActivityIndicator color="#5DADE2" size="small" style={styles.downloadSpinner} />}
+                <Text style={styles.downloadText}>
+                  {downloading ? 'Downloading…' : 'Download pairings from Lightning Stripes'}
+                </Text>
+              </TouchableOpacity>
+              {lastImport && (
+                <Text testID="ls-last-import" style={styles.downloadMeta}>
+                  {importSummaryLine(lastImport)}
+                </Text>
+              )}
             </View>
           )}
 
@@ -381,8 +454,9 @@ export function UnitsSheet({ visible, onClose }: { visible: boolean; onClose: ()
             <UnitDetail
               unit={detailUnit}
               info={config.locoByUnit[detailUnit]}
-              cab={heritage[detailUnit]}
+              cabs={heritage[detailUnit] ?? NO_CABS}
               partners={partnersOf(heritage, detailUnit)}
+              provenance={provenance[detailUnit]}
               onAssign={() => openPicker(detailUnit)}
               onUnassign={() => unpairHeritage(detailUnit)}
               onShowLive={showLive}
@@ -392,7 +466,10 @@ export function UnitsSheet({ visible, onClose }: { visible: boolean; onClose: ()
             <LabelDetail
               label={detailCab}
               units={orderedUnitsOnCab(heritage, assignedAt, detailCab)}
-              onUnpair={unpairHeritage}
+              provenance={provenance}
+              // From a cab's own screen, unpairing detaches the unit from THIS
+              // cab; a second cab on the same set keeps its pairing.
+              onUnpair={(u) => unpairHeritage(u, detailCab)}
               onOpenUnit={(u) => {
                 setDetailCab(null);
                 setDetailUnit(u);
@@ -439,6 +516,9 @@ export function UnitsSheet({ visible, onClose }: { visible: boolean; onClose: ()
                   <CabRosterRow
                     car={item}
                     pairedLabel={attachedLabel(heritage, assignedAt, item.unit)}
+                    sourceBadges={
+                      <PairingBadges items={unitsOnCab(heritage, item.unit).map((u) => provenance[u])} />
+                    }
                     footer={<CabStatusLine cab={item.unit} />}
                     onPress={() => setDetailCab(item.unit)}
                   />
@@ -482,9 +562,10 @@ export function UnitsSheet({ visible, onClose }: { visible: boolean; onClose: ()
               ListEmptyComponent={<Text style={styles.note}>No notable units in the roster.</Text>}
               ListFooterComponent={
                 <Text style={styles.note}>
-                  A consist usually reports its cab car, so a locomotive is known only once you pair
-                  it. Trains registered under the locomotive's own number are identified
-                  automatically. Pairings stay on this device.
+                  A consist usually reports its cab car, so a locomotive is known only once it is
+                  paired — by you, or from the Lightning Stripes community snapshot. Trains
+                  registered under the locomotive's own number are identified automatically.
+                  Pairings stay on this device.
                 </Text>
               }
             />
@@ -497,11 +578,11 @@ export function UnitsSheet({ visible, onClose }: { visible: boolean; onClose: ()
 
 /** The other unit(s) sharing this unit's cab (a two-locomotive consist). */
 function partnersOf(heritage: HeritagePairs, unit: string): string[] {
-  const cab = heritage[unit];
-  if (!cab) return [];
-  return unitsOnCab(heritage, cab)
-    .filter((u) => u !== unit)
-    .sort();
+  const out = new Set<string>();
+  for (const cab of cabsOf(heritage, unit)) {
+    for (const u of unitsOnCab(heritage, cab)) if (u !== unit) out.add(u);
+  }
+  return [...out].sort();
 }
 
 /**
@@ -520,9 +601,11 @@ function attachedLabel(
   return units.length === 1 ? `Unit ${units[0]}` : units.join(' + ');
 }
 
-function pairingLine(cab: string | undefined, partners: string[]): string {
-  if (!cab) return 'Not assigned';
-  return partners.length ? `Paired to ${labelTitle(cab)} · with ${partners.join(', ')}` : `Paired to ${labelTitle(cab)}`;
+function pairingLine(cabs: string[], partners: string[]): string {
+  if (cabs.length === 0) return 'Not assigned';
+  // A set with a cab coach at each end names both: "Cab 1701 + Cab 1705".
+  const to = cabs.map((c) => labelTitle(c)).join(' + ');
+  return partners.length ? `Paired to ${to} · with ${partners.join(', ')}` : `Paired to ${to}`;
 }
 
 /**
@@ -591,21 +674,24 @@ function UnitIcon({ unit }: { unit: string }) {
 function UnitRow({
   unit,
   rich,
-  cab,
+  cabs,
   partners,
+  provenance,
   onOpen,
   onAssign,
   onUnassign,
 }: {
   unit: UnitInfo;
   rich: boolean;
-  cab: string | undefined;
+  cabs: string[];
   partners: string[];
+  provenance: PairingProvenance | undefined;
   onOpen: () => void;
   onAssign: () => void;
   onUnassign: () => void;
 }) {
   const gray = unit.retired && styles.retiredText;
+  const paired = cabs.length > 0;
   return (
     <View style={styles.row}>
       <TouchableOpacity
@@ -634,16 +720,20 @@ function UnitRow({
               <Text style={[styles.unitModel, gray]}>{modelSchemeLine(unit) || 'Locomotive'}</Text>
             </>
           )}
-          <Text style={styles.pairing}>{pairingLine(cab, partners)}</Text>
+          <View style={styles.pairingRow}>
+            <Text style={styles.pairing}>{pairingLine(cabs, partners)}</Text>
+            {/* Source chip on paired rows only: yours, or Lightning Stripes. */}
+            {paired && <PairingBadge provenance={provenance} testID={`pairing-badge-${unit.unit}`} />}
+          </View>
           {/* Live when reporting (own number or paired cab); else last seen. */}
-          <UnitStatusLine unit={unit.unit} cab={cab} />
+          <UnitStatusLine unit={unit.unit} cab={paired ? cabs : undefined} />
         </View>
       </TouchableOpacity>
       <View style={styles.actions}>
         <TouchableOpacity style={styles.assignBtn} onPress={onAssign}>
-          <Text style={styles.assignText}>{cab ? 'Reassign' : 'Assign'}</Text>
+          <Text style={styles.assignText}>{paired ? 'Reassign' : 'Assign'}</Text>
         </TouchableOpacity>
-        {cab && (
+        {paired && (
           <TouchableOpacity style={styles.clearBtn} onPress={onUnassign}>
             <Text style={styles.clearText}>Unassign</Text>
           </TouchableOpacity>
@@ -661,8 +751,9 @@ function UnitRow({
 function UnitDetail({
   unit,
   info,
-  cab,
+  cabs,
   partners,
+  provenance,
   onAssign,
   onUnassign,
   onShowLive,
@@ -670,14 +761,16 @@ function UnitDetail({
 }: {
   unit: string;
   info: UnitInfo | undefined;
-  cab: string | undefined;
+  cabs: string[];
   partners: string[];
+  provenance: PairingProvenance | undefined;
   onAssign: () => void;
   onUnassign: () => void;
   onShowLive: (label: string) => void;
   onCenter: (lat: number, lon: number, label: string) => void;
 }) {
-  const status = useUnitStatus(unit, cab);
+  const paired = cabs.length > 0;
+  const status = useUnitStatus(unit, paired ? cabs : undefined);
   const liveLabel = status.kind === 'live' ? status.train.cab : null;
 
   return (
@@ -702,12 +795,18 @@ function UnitDetail({
       {!!info?.note && <Text style={styles.detailNote}>{info.note}</Text>}
 
       <Text style={styles.sectionHeader}>Pairing</Text>
-      <Text style={styles.detailText}>{pairingLine(cab, partners)}</Text>
+      <Text style={styles.detailText}>{pairingLine(cabs, partners)}</Text>
+      {/* Who set it — and for a community pairing, the sighting it came from. */}
+      {paired && provenance && (
+        <Text testID="pairing-source" style={styles.sourceLine}>
+          {provenanceLine(provenance)}
+        </Text>
+      )}
       <View style={styles.detailActions}>
         <TouchableOpacity style={styles.assignBtn} onPress={onAssign}>
-          <Text style={styles.assignText}>{cab ? 'Reassign' : 'Assign'}</Text>
+          <Text style={styles.assignText}>{paired ? 'Reassign' : 'Assign'}</Text>
         </TouchableOpacity>
-        {cab && (
+        {paired && (
           <TouchableOpacity style={styles.clearBtn} onPress={onUnassign}>
             <Text style={styles.clearText}>Unassign</Text>
           </TouchableOpacity>
@@ -723,7 +822,7 @@ function UnitDetail({
               .filter(Boolean)
               .join(' · ')}
           </Text>
-          {liveLabel === unit && !cab && (
+          {liveLabel === unit && !paired && (
             <Text style={styles.detailText}>Cab unknown — locomotive-registered consist</Text>
           )}
           <View style={styles.detailActions}>
@@ -737,8 +836,8 @@ function UnitDetail({
       {/* Not live: the last report — under its own number or its paired cab,
           whichever is more recent. */}
       {status.kind === 'lastSeen' && <CabLastReport cab={status.entry.cab} onCenter={onCenter} />}
-      {status.kind !== 'live' && status.kind !== 'lastSeen' && cab && (
-        <CabLastReport cab={cab} onCenter={onCenter} />
+      {status.kind !== 'live' && status.kind !== 'lastSeen' && paired && (
+        <CabLastReport cab={cabs[0]} onCenter={onCenter} />
       )}
 
       {status.kind === 'unpaired' && (
@@ -759,6 +858,7 @@ function UnitDetail({
 function LabelDetail({
   label,
   units,
+  provenance,
   onUnpair,
   onOpenUnit,
   onShowLive,
@@ -766,6 +866,7 @@ function LabelDetail({
 }: {
   label: string;
   units: string[];
+  provenance: ProvenanceByUnit;
   onUnpair: (unit: string) => void;
   onOpenUnit: (unit: string) => void;
   onShowLive: (label: string) => void;
@@ -803,6 +904,7 @@ function LabelDetail({
                 {info?.scheme || info?.model || 'Unit'} {u}
               </Text>
               {!!info?.model && <Text style={styles.cabMeta}>{info.model}</Text>}
+              {provenance[u] && <Text style={styles.sourceLine}>{provenanceLine(provenance[u])}</Text>}
             </TouchableOpacity>
             <TouchableOpacity style={styles.clearBtn} onPress={() => onUnpair(u)}>
               <Text style={styles.clearText}>Unpair</Text>
@@ -885,7 +987,23 @@ const styles = StyleSheet.create({
   notableStar: { color: '#F5C518' },
   retiredText: { color: RETIRED_TEXT_COLOR },
   retiredTag: { color: '#95A5A6', fontSize: 11, fontWeight: '600' },
-  pairing: { color: '#8A909B', fontSize: 12, marginTop: 2 },
+  pairing: { color: '#8A909B', fontSize: 12, flexShrink: 1 },
+  pairingRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginTop: 2 },
+  sourceLine: { color: '#8FB8D6', fontSize: 12, marginTop: 3 },
+  downloadBlock: { marginBottom: 8 },
+  downloadBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 9,
+    borderRadius: 9,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(93,173,226,0.55)',
+    backgroundColor: 'rgba(93,173,226,0.12)',
+  },
+  downloadSpinner: { marginRight: 8 },
+  downloadText: { color: '#5DADE2', fontSize: 13, fontWeight: '700' },
+  downloadMeta: { color: '#6B717C', fontSize: 11, marginTop: 5, textAlign: 'center' },
   detailHead: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6 },
   detailText: { color: '#B9BEC7', fontSize: 13, marginTop: 4 },
   detailNote: { color: '#8A909B', fontSize: 12, fontStyle: 'italic', marginTop: 4 },

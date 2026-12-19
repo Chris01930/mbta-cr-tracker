@@ -26,7 +26,10 @@ export function useCabStatus(cab: string): CabStatus {
  * or under its paired cab. Unpaired units with no report keep the no-pairing
  * state.
  */
-export function useUnitStatus(unit: string, pairedCab: string | null | undefined): UnitStatus {
+export function useUnitStatus(
+  unit: string,
+  pairedCab: string | readonly string[] | null | undefined,
+): UnitStatus {
   const ctx = useLiveContext();
   return useMemo(() => unitStatus(unit, pairedCab, ctx), [unit, pairedCab, ctx]);
 }

@@ -29,7 +29,7 @@ function train(over: Partial<Train> = {}): Train {
 
 const CFG = DEFAULT_CONFIG;
 // unit -> cab. 1030 and 1071 are notable; 2005 is a regular HSP46.
-const HERITAGE: HeritagePairs = { '1030': '1800', '1071': '1801', '2005': '1802' };
+const HERITAGE: HeritagePairs = { '1030': ['1800'], '1071': ['1801'], '2005': ['1802'] };
 const sightings = (trains: Train[], heritage: HeritagePairs = HERITAGE) => heritageSightings(trains, heritage, CFG);
 
 describe('heritageSightings', () => {
@@ -64,7 +64,7 @@ describe('heritageSightings', () => {
   });
 
   test('a cab carrying two units yields one sighting per unit', () => {
-    const s = sightings([train()], { ...HERITAGE, '1129': '1800' });
+    const s = sightings([train()], { ...HERITAGE, '1129': ['1800'] });
     expect(s.map((x) => x.unit).sort()).toEqual(['1030', '1129']);
   });
 });
@@ -106,7 +106,7 @@ describe('newHeritageArrivals (session dedupe)', () => {
   });
 
   test('a second unit on an already-announced cab is still new', () => {
-    const s = sightings([train()], { ...HERITAGE, '1129': '1800' });
+    const s = sightings([train()], { ...HERITAGE, '1129': ['1800'] });
     expect(newHeritageArrivals(s, new Set(['1800:1030'])).map((a) => a.unit)).toEqual(['1129']);
   });
 });

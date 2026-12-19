@@ -12,6 +12,7 @@ export function CabRosterRow({
   isActive = false,
   consistLabel,
   pairedLabel,
+  sourceBadges,
   footer,
   onPress,
 }: {
@@ -22,6 +23,8 @@ export function CabRosterRow({
   consistLabel?: string;
   /** "Unit 1030" / "1030 + 1129" — the unit(s) attached to this cab. */
   pairedLabel?: string;
+  /** Source chip(s) for those pairings (yours / Lightning Stripes). */
+  sourceBadges?: React.ReactNode;
   /** Extra line(s) under the model, e.g. the cab's live / last-seen status. */
   footer?: React.ReactNode;
   onPress: () => void;
@@ -58,6 +61,7 @@ export function CabRosterRow({
               <Text style={styles.badgeText}>{pairedLabel}</Text>
             </View>
           )}
+          {!!pairedLabel && sourceBadges}
         </View>
       </View>
     </TouchableOpacity>
@@ -77,7 +81,15 @@ const styles = StyleSheet.create({
   meta: { color: '#8A909B', fontSize: 12, marginTop: 2 },
   retiredText: { color: RETIRED_TEXT_COLOR, fontWeight: '600' },
   retiredMeta: { color: '#555A63' },
-  badges: { flexDirection: 'row', alignItems: 'center', gap: 6, marginLeft: 8 },
+  badges: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    flexWrap: 'wrap',
+    flexShrink: 1,
+    gap: 6,
+    marginLeft: 8,
+  },
   badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 5 },
   badgeActive: { backgroundColor: 'rgba(46,204,113,0.22)' },
   badgePaired: { backgroundColor: 'rgba(245,197,24,0.2)' },

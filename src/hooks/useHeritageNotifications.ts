@@ -27,6 +27,7 @@ export function useHeritageNotifications(): void {
   const mode = useStore((s) => s.mode);
   const trains = useStore((s) => s.trains);
   const heritage = useStore((s) => s.heritage);
+  const provenance = useStore((s) => s.provenance);
   const notableOnly = useStore((s) => s.notableOnly);
   const config = useConfigStore((s) => s.config);
 
@@ -45,7 +46,7 @@ export function useHeritageNotifications(): void {
     if (mode !== 'live') return;
     // Everything identified is tracked as seen (so toggling the filter later
     // doesn't replay old arrivals); only the announce-worthy ones alert.
-    const sightings = heritageSightings(trains, heritage, config);
+    const sightings = heritageSightings(trains, heritage, config, provenance);
 
     // First live pass: record what's already out, announce nothing.
     if (!baselined.current) {
@@ -66,5 +67,5 @@ export function useHeritageNotifications(): void {
         await presentNotification(title, body);
       }
     })();
-  }, [mode, trains, heritage, notableOnly, config]);
+  }, [mode, trains, heritage, provenance, notableOnly, config]);
 }

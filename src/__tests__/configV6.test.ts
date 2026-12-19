@@ -302,7 +302,7 @@ describe('notable is the explicit flag — category is never consulted', () => {
 
   test('the notable-only filter keeps flagged units and the cabs they are paired to', () => {
     // 1030 (notable) on cab 1800; 2000 (regular) on cab 1801; 9619 self-registers.
-    const labels = notableLabels({ '1030': '1800', '2000': '1801' }, c.locomotives);
+    const labels = notableLabels({ '1030': ['1800'], '2000': ['1801'] }, c.locomotives);
     expect(labels.has('1800')).toBe(true); // cab carrying a notable unit
     expect(labels.has('1801')).toBe(false); // paired, but to a regular unit
     expect(labels.has('9619')).toBe(true); // notable work unit under its own number
@@ -312,7 +312,7 @@ describe('notable is the explicit flag — category is never consulted', () => {
   });
 
   test('a regular unit sharing a cab with a notable one is kept (same consist)', () => {
-    const labels = notableLabels({ '1030': '1800', '2000': '1800' }, c.locomotives);
+    const labels = notableLabels({ '1030': ['1800'], '2000': ['1800'] }, c.locomotives);
     expect(labels.has('2000')).toBe(true);
   });
 

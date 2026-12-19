@@ -58,7 +58,7 @@ export function LastSeenCompact({ status }: { status: CabStatus }) {
  * last-seen line of the two. An unpaired unit with no report of its own
  * renders nothing here — its row already says "Not assigned".
  */
-export function UnitStatusLine({ unit, cab }: { unit: string; cab: string | undefined }) {
+export function UnitStatusLine({ unit, cab }: { unit: string; cab: string | readonly string[] | undefined }) {
   const status = useUnitStatus(unit, cab);
   if (status.kind === 'unpaired') return null;
   if (status.kind === 'live') return <LiveLocationLine train={status.train} />;

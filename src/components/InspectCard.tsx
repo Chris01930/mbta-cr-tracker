@@ -4,8 +4,9 @@ import { loadPredictions, type PredictionRow } from '../api/mbta';
 import { routeColor, routeShort } from '../constants/routes';
 import { useDisplayedTrains, useStore } from '../state/store';
 import { useConfigStore } from '../config/configStore';
-import { enginesForLabel } from '../lib/pairing';
-import { classify, locoInfo, modelSchemeLine, unitCategoryLine, unitIconUrl, unitName } from '../lib/units';
+import { enginesForLabel, type PairingProvenance } from '../lib/pairing';
+import { provenanceLine } from '../lib/pairingSnapshot';
+import { classify, labelTitle, locoInfo, modelSchemeLine, unitCategoryLine, unitIconUrl, unitName } from '../lib/units';
 import { UNKNOWN_ACCENT } from '../lib/markerStyle';
 import { markIconFailed, useUsableIconUrl } from '../lib/iconFallback';
 import { findByKey, mphLabel, prettyStatus } from '../lib/format';
@@ -34,6 +35,7 @@ export function InspectCard() {
   const heritage = useStore((s) => s.heritage);
   const assignedAt = useStore((s) => s.assignedAt);
   const primaryByCab = useStore((s) => s.primaryByCab);
+  const provenance = useStore((s) => s.provenance);
   const config = useConfigStore((s) => s.config);
   const setPrimaryUnit = useStore((s) => s.setPrimaryUnit);
   const focusMap = useStore((s) => s.focusMap);
@@ -50,11 +52,11 @@ export function InspectCard() {
   // `pairedCab` is the cab on the other end, when a pairing names one.
   const label = train?.cab ?? null;
   const kind = label ? classify(label, config) : 'unknown';
-  const { engines: units, pairedCab } = useMemo(
+  const { engines: units, pairedCabs } = useMemo(
     () =>
       label
         ? enginesForLabel(label, kind === 'loco', heritage, assignedAt, primaryByCab)
-        : { engines: [] as string[], pairedCab: null },
+        : { engines: [] as string[], pairedCab: null, pairedCabs: [] as string[] },
     [label, kind, heritage, assignedAt, primaryByCab],
   );
   const primaryUnit = units[0];
@@ -154,8 +156,16 @@ export function InspectCard() {
                 {!!modelSchemeLine(selfInfo) && <Detail label="Locomotive" value={modelSchemeLine(selfInfo)} />}
                 <Detail
                   label="Cab"
-                  value={pairedCab ? `Cab ${pairedCab}` : 'Cab unknown — locomotive-registered consist'}
+                  value={
+                    pairedCabs.length
+                      ? pairedCabs.map((c) => labelTitle(c, config)).join(' + ')
+                      : 'Cab unknown — locomotive-registered consist'
+                  }
                 />
+                {/* The reverse pairing line says where it came from. */}
+                {pairedCabs.length > 0 && label && provenance[label] && (
+                  <Detail label="Pairing" value={provenanceLine(provenance[label])} />
+                )}
               </>
             )}
           </View>
@@ -174,6 +184,9 @@ export function InspectCard() {
                 // consist the registered engine always leads.
                 canSwap={kind !== 'loco' && units.length > 1 && i !== 0}
                 onMakePrimary={() => label && setPrimaryUnit(label, u)}
+                // Only a PAIRED engine has a source; a locomotive running under
+                // its own number with no pairing has nothing to attribute.
+                source={u in heritage ? provenance[u] : undefined}
               />
             ))}
           </View>
@@ -229,11 +242,13 @@ function UnitLine({
   isPrimary,
   canSwap,
   onMakePrimary,
+  source,
 }: {
   unit: string;
   isPrimary: boolean;
   canSwap: boolean;
   onMakePrimary: () => void;
+  source?: PairingProvenance;
 }) {
   const info = locoInfo(unit);
   const iconUrl = useUsableIconUrl(unitIconUrl(unit));
@@ -262,6 +277,7 @@ function UnitLine({
         <Text style={styles.unitLineMeta} numberOfLines={2}>
           {detail || 'Not on the locomotive roster'}
         </Text>
+        {source && <Text style={styles.unitLineSource}>{provenanceLine(source)}</Text>}
       </View>
       {canSwap && (
         <TouchableOpacity onPress={onMakePrimary} hitSlop={8} style={styles.makePrimaryBtn}>
@@ -381,6 +397,7 @@ const styles = StyleSheet.create({
   unitLineNum: { color: '#fff', fontSize: 13, fontWeight: '800' },
   primaryTag: { color: '#F5C518', fontSize: 11, fontWeight: '700' },
   unitLineMeta: { color: '#8A909B', fontSize: 11, marginTop: 1 },
+  unitLineSource: { color: '#8FB8D6', fontSize: 11, marginTop: 1 },
   makePrimaryBtn: {
     marginLeft: 8,
     paddingHorizontal: 8,

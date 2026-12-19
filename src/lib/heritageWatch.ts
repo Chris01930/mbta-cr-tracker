@@ -1,6 +1,6 @@
 import type { Train } from '../types';
 import type { RuntimeConfig } from '../config/schema';
-import { enginesForLabel, type HeritagePairs } from './pairing';
+import { enginesForLabel, type HeritagePairs, type ProvenanceByUnit } from './pairing';
 import { classify } from './units';
 
 /**
@@ -16,7 +16,10 @@ export interface HeritageSighting {
   dest: string | null;
   /** `notable: true` on the unit's roster entry. */
   notable: boolean;
-  /** The user explicitly paired this unit (vs. it merely self-registering). */
+  /**
+   * The user explicitly paired this unit by hand (vs. it merely self-
+   * registering, or the pairing arriving in a bulk community import).
+   */
   paired: boolean;
 }
 
@@ -27,7 +30,12 @@ type Rosters = Pick<RuntimeConfig, 'cabCarByLabel' | 'locoByUnit'>;
  * cab can carry two, and both deserve their own alert — keying by cab alone
  * would silently announce only one of a doubleheader.
  */
-export function heritageSightings(trains: Train[], heritage: HeritagePairs, cfg: Rosters): HeritageSighting[] {
+export function heritageSightings(
+  trains: Train[],
+  heritage: HeritagePairs,
+  cfg: Rosters,
+  provenance: ProvenanceByUnit = {},
+): HeritageSighting[] {
   // Keyed by label+unit; last occurrence wins (freshest route/dest for a label
   // that appears more than once in the set).
   const seen = new Map<string, HeritageSighting>();
@@ -41,7 +49,7 @@ export function heritageSightings(trains: Train[], heritage: HeritagePairs, cfg:
         route: t.route,
         dest: t.dest,
         notable: cfg.locoByUnit[unit]?.notable === true,
-        paired: unit in heritage,
+        paired: unit in heritage && provenance[unit]?.source !== 'lightningStripes',
       });
     }
   }

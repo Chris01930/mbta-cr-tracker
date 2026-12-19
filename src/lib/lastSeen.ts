@@ -218,11 +218,13 @@ export type UnitStatus = { kind: 'unpaired' } | CabStatus;
  */
 export function unitStatus(
   unit: string,
-  pairedCab: string | null | undefined,
+  pairedCab: string | readonly string[] | null | undefined,
   ctx: LiveContext,
   nowMs: number = Date.now(),
 ): UnitStatus {
-  const labels = pairedCab ? [unit, pairedCab] : [unit];
+  // A set with a cab coach at each end is paired to both; either may report.
+  const cabs = pairedCab == null ? [] : typeof pairedCab === 'string' ? [pairedCab] : pairedCab;
+  const labels = [unit, ...cabs.filter(Boolean)];
 
   for (const label of labels) {
     const train = liveTrainForCab(label, ctx);
@@ -240,6 +242,6 @@ export function unitStatus(
     }
   }
 
-  if (!pairedCab) return { kind: 'unpaired' };
-  return cabStatus(pairedCab, ctx, nowMs);
+  if (labels.length === 1) return { kind: 'unpaired' };
+  return cabStatus(labels[1], ctx, nowMs);
 }

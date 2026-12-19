@@ -54,7 +54,7 @@ beforeEach(() => {
   resetLastSeenStore();
   useLastSeenStore.setState({ feed: { schemaVersion: 1, updated: null, cabs: {} }, fetchedAt: Date.now(), feedState: 'ready' });
   useStore.setState({
-    mode: 'live', trains: [], heritage: {}, assignedAt: {}, primaryByCab: {},
+    mode: 'live', trains: [], heritage: {}, assignedAt: {}, primaryByCab: {}, provenance: {}, lastImport: null,
     selectedKey: null, inspectStage: 0, notableOnly: false,
   });
 });
@@ -108,7 +108,7 @@ describe('map marker icon', () => {
 });
 
 describe('inspect card', () => {
-  const open = (t: Train, heritage: Record<string, string> = {}) => {
+  const open = (t: Train, heritage: Record<string, string[]> = {}) => {
     useStore.setState({ trains: [t], heritage, selectedKey: `cab:${t.cab}`, inspectStage: 2 });
     return texts(render(<InspectCard />));
   };
@@ -122,13 +122,13 @@ describe('inspect card', () => {
   });
 
   test('loco-registered with a pairing: the reverse lookup names the cab', () => {
-    const all = open(train('1029'), { '1029': '1812' });
+    const all = open(train('1029'), { '1029': ['1812'] });
     expect(all).toContain('Cab 1812');
     expect(all).not.toContain('Cab unknown — locomotive-registered consist');
   });
 
   test('the paired cab carries a second unit: both engines are listed', () => {
-    const all = open(train('1029'), { '1029': '1812', '1030': '1812' }).join(' | ');
+    const all = open(train('1029'), { '1029': ['1812'], '1030': ['1812'] }).join(' | ');
     expect(all).toMatch(/1029/);
     expect(all).toMatch(/\| 1030/);
     expect(all).toContain('+1');
@@ -141,7 +141,7 @@ describe('inspect card', () => {
   });
 
   test('cab paired to a regular unit names it without calling it notable', () => {
-    const all = open(train('1812'), { '2027': '1812' });
+    const all = open(train('1812'), { '2027': ['1812'] });
     expect(all).toContain('LOCOMOTIVE · HSP46 2027');
   });
 
@@ -168,7 +168,7 @@ describe('units manager', () => {
   test('pairing onto an occupied cab asks replace-or-add; Add keeps both', () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     // Cab 1800 is live and already carries 1030; pair 1036 to it.
-    useStore.setState({ trains: [train('1800')], heritage: { '1030': '1800' } });
+    useStore.setState({ trains: [train('1800')], heritage: { '1030': ['1800'] } });
     const r = render(<UnitsSheet visible onClose={() => {}} />);
 
     const assign = r.root.findAll((n) => typeof n.props.onPress === 'function' && flat(n) === 'Assign');
@@ -187,15 +187,15 @@ describe('units manager', () => {
       'Cab 1800 is already paired with unit 1030. Replace it, or add 1036 as a second locomotive?',
     );
     expect(buttons!.map((b) => b.text)).toEqual(['Cancel', 'Replace 1030', 'Add 1036']);
-    expect(useStore.getState().heritage).toEqual({ '1030': '1800' }); // nothing yet
+    expect(useStore.getState().heritage).toEqual({ '1030': ['1800'] }); // nothing yet
 
     act(() => buttons![2].onPress!());
-    expect(useStore.getState().heritage).toEqual({ '1030': '1800', '1036': '1800' });
+    expect(useStore.getState().heritage).toEqual({ '1030': ['1800'], '1036': ['1800'] });
   });
 
   test('a third unit asks which existing unit it replaces', () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-    useStore.setState({ trains: [train('1800')], heritage: { '1030': '1800', '1036': '1800' } });
+    useStore.setState({ trains: [train('1800')], heritage: { '1030': ['1800'], '1036': ['1800'] } });
     const r = render(<UnitsSheet visible onClose={() => {}} />);
 
     press(r, 'Assign'); // first unassigned notable unit: 1071
@@ -210,13 +210,13 @@ describe('units manager', () => {
     expect(buttons!.map((b) => b.text)).toEqual(['Cancel', 'Replace 1030', 'Replace 1036']);
 
     act(() => buttons![2].onPress!());
-    expect(useStore.getState().heritage).toEqual({ '1030': '1800', '1071': '1800' });
+    expect(useStore.getState().heritage).toEqual({ '1030': ['1800'], '1071': ['1800'] });
   });
 
   test('Unassign removes one unit at a time', () => {
-    useStore.setState({ heritage: { '1030': '1800', '1036': '1800' } });
+    useStore.setState({ heritage: { '1030': ['1800'], '1036': ['1800'] } });
     const r = render(<UnitsSheet visible onClose={() => {}} />);
     press(r, 'Unassign');
-    expect(useStore.getState().heritage).toEqual({ '1036': '1800' });
+    expect(useStore.getState().heritage).toEqual({ '1036': ['1800'] });
   });
 });

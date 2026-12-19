@@ -1,0 +1,426 @@
+{
+ "comment": "Trimmed real response from https://lightning-stripes.vercel.app/api/snapshot (fetched 2026-12-19). Only fields the import reads are kept; ids, reporters, verifiers, comments, notes and location text are removed. Top-level users/lastSeen/amtrak dropped.",
+ "generatedAt": 1797695332528,
+ "sightings": [
+  {
+   "locoNum": "1001",
+   "locoNum2": "1064",
+   "lead": "1001",
+   "orient": {
+    "1001": "OB",
+    "1064": "OB"
+   },
+   "sandwich": false,
+   "cabNum": "1701",
+   "cabNums": [
+    "1701",
+    "1705"
+   ],
+   "time": 1797691406224,
+   "lastVerifiedAt": 1797694624631,
+   "status": "verified"
+  },
+  {
+   "locoNum": "1006",
+   "cabNum": "1809",
+   "cabNums": [
+    "1809"
+   ],
+   "time": 1797683549195,
+   "lastVerifiedAt": 1797690911783,
+   "status": "verified"
+  },
+  {
+   "locoNum": "1129",
+   "time": 1797683485667,
+   "lastVerifiedAt": 1797693440411,
+   "status": "verified",
+   "location": "(trimmed)"
+  },
+  {
+   "locoNum": "1067",
+   "cabNum": "1840",
+   "cabNums": [
+    "1840"
+   ],
+   "time": 1797676989303,
+   "lastVerifiedAt": 1797693212423,
+   "status": "unverified"
+  },
+  {
+   "locoNum": "1067",
+   "time": 1797650430475,
+   "lastVerifiedAt": 1797653833034,
+   "status": "unverified",
+   "location": "(trimmed)"
+  },
+  {
+   "locoNum": "1067",
+   "time": 1797647921479,
+   "lastVerifiedAt": null,
+   "status": "unverified",
+   "replaced": true,
+   "location": "(trimmed)"
+  },
+  {
+   "locoNum": "1068",
+   "time": 1797645145239,
+   "lastVerifiedAt": 1797690938692,
+   "status": "verified",
+   "location": "(trimmed)"
+  },
+  {
+   "locoNum": "2029",
+   "time": 1797645047616,
+   "lastVerifiedAt": 1797690941208,
+   "status": "unverified",
+   "location": "(trimmed)"
+  },
+  {
+   "locoNum": "2005",
+   "cabNum": "1849",
+   "cabNums": [
+    "1849"
+   ],
+   "time": 1797636086729,
+   "lastVerifiedAt": 1797690946467,
+   "status": "unverified"
+  },
+  {
+   "locoNum": "1034",
+   "cabNum": "1867",
+   "cabNums": [
+    "1867"
+   ],
+   "time": 1797612558771,
+   "lastVerifiedAt": 1797650774450,
+   "status": "verified"
+  },
+  {
+   "locoNum": "1031",
+   "cabNum": "1813",
+   "cabNums": [
+    "1813"
+   ],
+   "time": 1797602329611,
+   "lastVerifiedAt": 1797644999873,
+   "status": "verified"
+  },
+  {
+   "locoNum": "1001",
+   "locoNum2": "1031",
+   "lead": "1001",
+   "orient": {
+    "1001": "OB",
+    "1031": "OB"
+   },
+   "sandwich": false,
+   "cabNum": "1813",
+   "cabNums": [
+    "1813"
+   ],
+   "time": 1797501476239,
+   "lastVerifiedAt": 1797594456673,
+   "status": "verified",
+   "replaced": true
+  },
+  {
+   "locoNum": "2020",
+   "cabNum": "1846",
+   "cabNums": [
+    "1846"
+   ],
+   "time": 1797463944258,
+   "lastVerifiedAt": 1797541558418,
+   "status": "unverified"
+  },
+  {
+   "locoNum": "2038",
+   "cabNum": "1836",
+   "cabNums": [
+    "1836"
+   ],
+   "time": 1797463738854,
+   "lastVerifiedAt": 1797541559683,
+   "status": "verified"
+  },
+  {
+   "locoNum": "2001",
+   "cabNum": "1804",
+   "cabNums": [
+    "1804"
+   ],
+   "time": 1797463390221,
+   "lastVerifiedAt": 1797612654979,
+   "status": "verified"
+  },
+  {
+   "locoNum": "1069",
+   "cabNum": "1859",
+   "cabNums": [
+    "1859"
+   ],
+   "time": 1797458894528,
+   "lastVerifiedAt": 1797690756531,
+   "status": "verified"
+  },
+  {
+   "locoNum": "2014",
+   "cabNum": "1845",
+   "cabNums": [
+    "1845"
+   ],
+   "time": 1797456148747,
+   "lastVerifiedAt": 1797653116788,
+   "status": "verified"
+  },
+  {
+   "locoNum": "1071",
+   "cabNum": "1837",
+   "cabNums": [
+    "1837"
+   ],
+   "time": 1797453904072,
+   "lastVerifiedAt": 1797655012992,
+   "status": "verified"
+  },
+  {
+   "locoNum": "1051",
+   "cabNum": "1852",
+   "cabNums": [
+    "1852"
+   ],
+   "time": 1797427839292,
+   "lastVerifiedAt": 1797637618148,
+   "status": "verified"
+  },
+  {
+   "locoNum": "2027",
+   "cabNum": "1867",
+   "cabNums": [
+    "1867"
+   ],
+   "time": 1797381293304,
+   "lastVerifiedAt": 1797546641070,
+   "status": "unverified",
+   "replaced": true
+  },
+  {
+   "locoNum": "2036",
+   "cabNum": "1823",
+   "cabNums": [
+    "1823",
+    "1712"
+   ],
+   "time": 1797380538878,
+   "lastVerifiedAt": 1797614134091,
+   "status": "unverified"
+  },
+  {
+   "locoNum": "1139",
+   "cabNum": "1807",
+   "cabNums": [
+    "1807"
+   ],
+   "time": 1797372798034,
+   "lastVerifiedAt": 1797633807315,
+   "status": "verified"
+  },
+  {
+   "locoNum": "1125",
+   "cabNum": "1816",
+   "cabNums": [
+    "1816"
+   ],
+   "time": 1797338558871,
+   "lastVerifiedAt": 1797626409579,
+   "status": "verified"
+  },
+  {
+   "locoNum": "1030",
+   "cabNum": "1700",
+   "cabNums": [
+    "1700"
+   ],
+   "time": 1797337530933,
+   "lastVerifiedAt": 1797623503274,
+   "status": "verified"
+  },
+  {
+   "locoNum": "1075",
+   "cabNum": "1802",
+   "cabNums": [
+    "1802"
+   ],
+   "time": 1797286016709,
+   "lastVerifiedAt": 1797561916018,
+   "status": "verified"
+  },
+  {
+   "locoNum": "1072",
+   "cabNum": "1706",
+   "cabNums": [
+    "1706"
+   ],
+   "time": 1797282274420,
+   "lastVerifiedAt": 1797686523554,
+   "status": "verified"
+  },
+  {
+   "locoNum": "1006",
+   "locoNum2": "1129",
+   "lead": "1006",
+   "orient": {
+    "1006": "OB",
+    "1129": "OB"
+   },
+   "sandwich": false,
+   "cabNum": "1809",
+   "cabNums": [
+    "1809"
+   ],
+   "time": 1797280914090,
+   "lastVerifiedAt": 1797646993725,
+   "status": "verified",
+   "replaced": true
+  },
+  {
+   "locoNum": "1061",
+   "cabNum": "1828",
+   "cabNums": [
+    "1828"
+   ],
+   "time": 1797277945219,
+   "lastVerifiedAt": 1797653011290,
+   "status": "verified"
+  },
+  {
+   "locoNum": "1133",
+   "cabNum": "1719",
+   "cabNums": [
+    "1719"
+   ],
+   "time": 1797268735058,
+   "lastVerifiedAt": 1797688267824,
+   "status": "verified"
+  },
+  {
+   "locoNum": "1070",
+   "cabNum": "1819",
+   "cabNums": [
+    "1819"
+   ],
+   "time": 1797266553355,
+   "lastVerifiedAt": 1797376264297,
+   "status": "verified"
+  },
+  {
+   "locoNum": "1035",
+   "cabNum": "1853",
+   "cabNums": [
+    "1853"
+   ],
+   "time": 1797253860064,
+   "lastVerifiedAt": 1797538557638,
+   "status": "verified"
+  },
+  {
+   "locoNum": "1122",
+   "cabNum": "1709",
+   "cabNums": [
+    "1709"
+   ],
+   "time": 1797251244752,
+   "lastVerifiedAt": 1797626541750,
+   "status": "verified"
+  },
+  {
+   "locoNum": "2012",
+   "cabNum": "1868",
+   "cabNums": [
+    "1868",
+    "1702"
+   ],
+   "time": 1797085013225,
+   "lastVerifiedAt": 1797537889917,
+   "status": "verified"
+  },
+  {
+   "locoNum": "1068",
+   "cabNum": "1840",
+   "cabNums": [
+    "1840"
+   ],
+   "time": 1796991750642,
+   "lastVerifiedAt": 1797552006437,
+   "status": "verified",
+   "replaced": true
+  },
+  {
+   "locoNum": "1060",
+   "cabNum": "1800",
+   "cabNums": [
+    "1800",
+    "1723"
+   ],
+   "time": 1796865767328,
+   "lastVerifiedAt": 1797688080512,
+   "status": "verified"
+  },
+  {
+   "locoNum": "2023",
+   "cabNum": "1865",
+   "cabNums": [
+    "1865",
+    "1703"
+   ],
+   "time": 1796860675280,
+   "lastVerifiedAt": 1797466387228,
+   "status": "unverified"
+  },
+  {
+   "locoNum": "2000",
+   "cabNum": "1860",
+   "cabNums": [
+    "1860",
+    "1721"
+   ],
+   "time": 1796412786505,
+   "lastVerifiedAt": 1797536458353,
+   "status": "verified"
+  },
+  {
+   "locoNum": "1117",
+   "cabNum": "1813",
+   "cabNums": [
+    "1813"
+   ],
+   "time": 1796229924546,
+   "lastVerifiedAt": 1797455981122,
+   "status": "verified",
+   "replaced": true
+  },
+  {
+   "locoNum": "2029",
+   "cabNum": "1810",
+   "cabNums": [
+    "1810"
+   ],
+   "time": 1795202603157,
+   "lastVerifiedAt": 1797550249858,
+   "status": "verified",
+   "replaced": true
+  },
+  {
+   "locoNum": "1115",
+   "cabNum": "1826",
+   "cabNums": [
+    "1826",
+    "1713"
+   ],
+   "time": 1795202535342,
+   "lastVerifiedAt": 1797690189333,
+   "status": "verified"
+  }
+ ]
+}

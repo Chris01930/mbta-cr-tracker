@@ -1,16 +1,66 @@
 /**
  * Unit -> cab pairing rules (config schema v6).
  *
- * Storage is unchanged from the single-pairing era: `unit number -> label`,
- * local and user-editable. A cab may carry up to TWO attached units — two
- * entries pointing at the same cab. That IS how a doubleheader or sandwich is
- * represented; the separate consist designation is gone.
+ * The store is `unit number -> list of cab labels`, local and user-editable. A
+ * set can carry a cab coach at each end, so one unit may name two cabs
+ * (1001 <-> [1701, 1705]); a train registered under EITHER label is that unit's
+ * train. A cab may carry up to TWO attached units — two entries naming the
+ * same cab. That IS how a doubleheader or sandwich is represented.
+ *
+ * Manual pairing assigns one cab at a time; multi-cab lists come from an
+ * imported community snapshot (see pairingSnapshot.ts).
  *
  * Any rostered locomotive is pairable, not just notable ones.
  */
 
-/** unit number -> cab label */
-export type HeritagePairs = Record<string, string>;
+/** unit number -> the cab label(s) it is paired to (never empty) */
+export type HeritagePairs = Record<string, string[]>;
+
+/** Where a pairing came from. */
+export type PairingSource = 'user' | 'lightningStripes';
+export type SightingStatus = 'verified' | 'unverified';
+
+/** Per-pairing provenance, keyed by unit like the pairing itself. */
+export type PairingProvenance =
+  /** Set (or edited) by hand on this device. `setAt` 0 = predates tracking. */
+  | { source: 'user'; setAt: number }
+  /** Imported from a Lightning Stripes community snapshot. */
+  | {
+      source: 'lightningStripes';
+      importedAt: number;
+      /** The sighting's state; absent in the snapshot means unverified. */
+      status: SightingStatus;
+      /** When the sighting was made or last verified (ms). */
+      sightingAt: number;
+    };
+export type ProvenanceByUnit = Record<string, PairingProvenance>;
+
+/** The cabs a unit is paired to; empty when unpaired. */
+export function cabsOf(heritage: HeritagePairs, unit: string): string[] {
+  return heritage[unit] ?? [];
+}
+
+const sameList = (a: readonly string[], b: readonly string[]): boolean =>
+  a.length === b.length && a.every((v, i) => v === b[i]);
+
+/**
+ * Read a stored pairing map in either shape: the original single-cab form
+ * (`unit -> "1800"`) or the list form. Single cabs become one-element lists;
+ * blanks, duplicates and anything unrecognizable are dropped.
+ */
+export function normalizePairs(raw: unknown): HeritagePairs {
+  const out: HeritagePairs = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const [unit, value] of Object.entries(raw as Record<string, unknown>)) {
+    const cabs: string[] = [];
+    for (const v of Array.isArray(value) ? value : [value]) {
+      const cab = typeof v === 'string' || typeof v === 'number' ? String(v).trim() : '';
+      if (cab && !cabs.includes(cab)) cabs.push(cab);
+    }
+    if (unit.trim() && cabs.length) out[unit] = cabs;
+  }
+  return out;
+}
 /** unit number -> when it was assigned, for stable "first-assigned" ordering */
 export type AssignedAt = Record<string, number>;
 /** cab label -> the unit whose icon leads the marker when two are attached */
@@ -22,7 +72,7 @@ export const MAX_UNITS_PER_CAB = 2;
 /** Units currently attached to a cab. */
 export function unitsOnCab(heritage: HeritagePairs, cab: string): string[] {
   return Object.entries(heritage)
-    .filter(([, c]) => c === cab)
+    .filter(([, cabs]) => cabs.includes(cab))
     .map(([unit]) => unit);
 }
 
@@ -84,9 +134,10 @@ export interface PairResult {
 }
 
 /**
- * Attach `unit` to `cab`. A unit is on at most one cab, so a successful move
- * also frees its previous one. An occupied target is a QUESTION, not an error:
- * without a `resolution` the outcome says what to ask and nothing changes.
+ * Attach `unit` to `cab`. Manual pairing is one cab at a time, so a successful
+ * move replaces the unit's whole cab list (freeing every previous cab). An
+ * occupied target is a QUESTION, not an error: without a `resolution` the
+ * outcome says what to ask and nothing changes.
  */
 export function pairUnit(
   heritage: HeritagePairs,
@@ -94,19 +145,26 @@ export function pairUnit(
   cab: string,
   resolution?: PairResolution,
 ): PairResult {
-  // Already there: nothing to do, and certainly nothing to ask.
-  if (heritage[unit] === cab) return { outcome: { status: 'ok' }, heritage };
+  // Already there: nothing to ask. If it was one of two cabs, picking it
+  // narrows the pairing to just this one.
+  const current = cabsOf(heritage, unit);
+  if (current.includes(cab)) {
+    return {
+      outcome: { status: 'ok' },
+      heritage: current.length === 1 ? heritage : { ...heritage, [unit]: [cab] },
+    };
+  }
 
   const occupants = unitsOnCab(heritage, cab).filter((u) => u !== unit);
 
   if (resolution?.kind === 'replace' && occupants.includes(resolution.unit)) {
-    const next: HeritagePairs = { ...heritage, [unit]: cab };
-    delete next[resolution.unit];
-    return { outcome: { status: 'ok' }, heritage: next };
+    // The replaced unit leaves THIS cab only; a second cab of its own stays.
+    const next = unpairUnit(heritage, resolution.unit, cab);
+    return { outcome: { status: 'ok' }, heritage: { ...next, [unit]: [cab] } };
   }
 
   if (occupants.length === 0 || (resolution?.kind === 'add' && occupants.length < MAX_UNITS_PER_CAB)) {
-    return { outcome: { status: 'ok' }, heritage: { ...heritage, [unit]: cab } };
+    return { outcome: { status: 'ok' }, heritage: { ...heritage, [unit]: [cab] } };
   }
 
   if (occupants.length >= MAX_UNITS_PER_CAB) {
@@ -115,12 +173,24 @@ export function pairUnit(
   return { outcome: { status: 'occupied', cab, unit, occupant: occupants[0] }, heritage };
 }
 
-/** Detach one unit. Other units on the same cab are untouched. */
-export function unpairUnit(heritage: HeritagePairs, unit: string): HeritagePairs {
-  if (!(unit in heritage)) return heritage;
+/**
+ * Detach one unit — from every cab, or from just `cab` when given (the rest of
+ * its list stays). Other units on the same cab are untouched.
+ */
+export function unpairUnit(heritage: HeritagePairs, unit: string, cab?: string): HeritagePairs {
+  const current = heritage[unit];
+  if (!current) return heritage;
+  if (cab !== undefined && !current.includes(cab)) return heritage;
   const next = { ...heritage };
-  delete next[unit];
+  const rest = cab === undefined ? [] : current.filter((c) => c !== cab);
+  if (rest.length) next[unit] = rest;
+  else delete next[unit];
   return next;
+}
+
+/** Units whose cab list differs between two pairing maps (still paired in `next`). */
+export function changedUnits(prev: HeritagePairs, next: HeritagePairs): string[] {
+  return Object.keys(next).filter((unit) => !prev[unit] || !sameList(prev[unit], next[unit]));
 }
 
 // --- Engines on a train -----------------------------------------------------
@@ -137,6 +207,8 @@ export interface TrainEngines {
    * (from the reverse pairing lookup), or null when no pairing names one.
    */
   pairedCab: string | null;
+  /** Every cab the pairing names for it — two for a set with a cab at each end. */
+  pairedCabs: string[];
 }
 
 /**
@@ -156,13 +228,18 @@ export function enginesForLabel(
   primaryByCab: PrimaryByCab = {},
 ): TrainEngines {
   if (!isLoco) {
-    return { engines: displayUnits(heritage, assignedAt, primaryByCab, label), pairedCab: null };
+    return { engines: displayUnits(heritage, assignedAt, primaryByCab, label), pairedCab: null, pairedCabs: [] };
   }
-  const pairedCab = heritage[label] ?? null;
-  if (!pairedCab) return { engines: [label], pairedCab: null };
-  const others = orderedUnitsOnCab(heritage, assignedAt, pairedCab).filter((u) => u !== label);
+  const pairedCabs = cabsOf(heritage, label);
+  if (pairedCabs.length === 0) return { engines: [label], pairedCab: null, pairedCabs };
+  const others: string[] = [];
+  for (const cab of pairedCabs) {
+    for (const u of orderedUnitsOnCab(heritage, assignedAt, cab)) {
+      if (u !== label && !others.includes(u)) others.push(u);
+    }
+  }
   // The registered locomotive leads: it is the one the feed is reporting.
-  return { engines: [label, ...others], pairedCab };
+  return { engines: [label, ...others], pairedCab: pairedCabs[0], pairedCabs };
 }
 
 // --- Legacy migration -------------------------------------------------------
@@ -216,11 +293,11 @@ export function migrateDesignations(
       const loco = typeof raw === 'string' || typeof raw === 'number' ? String(raw).trim() : '';
       if (!loco || loco === cab || loco in next) continue;
       if (unitsOnCab(next, cab).length >= MAX_UNITS_PER_CAB) break;
-      next[loco] = cab;
+      next[loco] = [cab];
       // After anything explicitly assigned, in the order they were recorded.
       assignedAt[loco] = nowMs + Object.keys(next).length;
     }
-    if (d?.primaryUnit && next[d.primaryUnit] === cab) primaryByCab[cab] = d.primaryUnit;
+    if (d?.primaryUnit && next[d.primaryUnit]?.includes(cab)) primaryByCab[cab] = d.primaryUnit;
   }
 
   return { heritage: next, assignedAt, primaryByCab };

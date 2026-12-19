@@ -108,7 +108,7 @@ describe('"Notable only": show only trains with a notable locomotive', () => {
   const other = train({ cab: '1714' });
   const ghost = train({ cab: null, vid: '1934', isGhost: true });
   // heritage is unit -> cab; notable unit 1060 rides cab 1800.
-  const onlyCabs = notableLabels({ '1060': '1800' }, DEFAULT_CONFIG.locomotives);
+  const onlyCabs = notableLabels({ '1060': ['1800'] }, DEFAULT_CONFIG.locomotives);
 
   test('hides every train whose cab has no assigned unit, ghosts included', () => {
     const f: VisibilityFilter = { ...ALL_VISIBLE, onlyCabs };
@@ -142,7 +142,7 @@ describe('"Notable only": show only trains with a notable locomotive', () => {
   });
 
   test('the toggle is off by default, flips, and drops a selection it would hide', () => {
-    useStore.setState({ notableOnly: false, heritage: { '1060': '1800' }, selectedKey: 'cab:1714', inspectStage: 2 });
+    useStore.setState({ notableOnly: false, heritage: { '1060': ['1800'] }, selectedKey: 'cab:1714', inspectStage: 2 });
     useStore.getState().toggleNotableOnly();
     expect(useStore.getState()).toMatchObject({ notableOnly: true, selectedKey: null, inspectStage: 0 });
 

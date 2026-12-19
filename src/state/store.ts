@@ -11,8 +11,10 @@ import type { DarkTrip } from '../lib/notTracking';
 import type { VisibilityFilter } from '../lib/trains';
 import type { DayFrames, Frame, HeartbeatState, Train } from '../types';
 import {
+  changedUnits,
   displayUnits,
   migrateDesignations,
+  normalizePairs,
   pairUnit,
   unitsOnCab,
   unpairUnit,
@@ -22,7 +24,15 @@ import {
   type PairOutcome,
   type PairResolution,
   type PrimaryByCab,
+  type ProvenanceByUnit,
 } from '../lib/pairing';
+import {
+  fetchPairingSnapshot,
+  storeFromReduction,
+  summarizeImport,
+  type ImportSummary,
+  type SnapshotReduction,
+} from '../lib/pairingSnapshot';
 import { useConfigStore } from '../config/configStore';
 import type { UnitInfo } from '../config/schema';
 
@@ -34,10 +44,11 @@ export type { HeritagePairs };
  * then the stream (or polls) are the source of truth. Frame snapshots are
  * committed ~1/min into a capped history for scrub/trails.
  *
- * Pairing is unit number -> cab label, persisted on-device (mirrors the web
- * app's localStorage key `crHeritage`). A cab may carry up to two units — two
- * entries pointing at the same cab. Assignment order and the chosen lead unit
- * live in a small sidecar so the pairing key itself keeps its original shape.
+ * Pairing is unit number -> list of cab labels, persisted on-device under the
+ * original `crHeritage` key (single-cab entries from older builds are read and
+ * rewritten as one-element lists). A cab may carry up to two units — two
+ * entries naming the same cab. Assignment order, the chosen lead unit, each
+ * pairing's provenance and the last snapshot import live in a small sidecar.
  */
 
 const HERITAGE_STORAGE_KEY = 'crHeritage';
@@ -50,6 +61,10 @@ const LAYER_PREFS_KEY = 'layerPrefs.v1';
 interface PairingMeta {
   assignedAt: AssignedAt;
   primaryByCab: PrimaryByCab;
+  /** unit -> who set its pairing (you, or a Lightning Stripes import). */
+  provenance: ProvenanceByUnit;
+  /** The last successful snapshot import, for the manager's status line. */
+  lastImport: ImportSummary | null;
 }
 
 interface AppState {
@@ -101,6 +116,8 @@ interface AppState {
   heritage: HeritagePairs;
   assignedAt: AssignedAt;
   primaryByCab: PrimaryByCab;
+  provenance: ProvenanceByUnit;
+  lastImport: ImportSummary | null;
 
   // Map layer toggles (persisted)
   showTrails: boolean; // movement history lines
@@ -145,8 +162,16 @@ interface AppState {
    * store never owns that UI decision. Only 'ok' mutates state.
    */
   pairHeritage: (unit: string, cab: string, resolution?: PairResolution) => PairOutcome;
-  /** Detach one unit; any other unit on the same cab stays. */
-  unpairHeritage: (unit: string) => void;
+  /**
+   * Detach one unit (from just `cab` when given); any other unit on the same
+   * cab stays.
+   */
+  unpairHeritage: (unit: string, cab?: string) => void;
+  /**
+   * Replace ALL pairings with an already-fetched, already-reduced snapshot.
+   * One synchronous swap — there is no partially-imported state.
+   */
+  importPairings: (reduction: SnapshotReduction, nowMs?: number) => ImportSummary;
   /** Choose which attached unit's icon leads the marker. */
   setPrimaryUnit: (cab: string, unit: string) => void;
   toggleTrails: () => void;
@@ -182,26 +207,54 @@ const DEFAULT_LAYER_PREFS: LayerPrefs = {
   notableOnly: false,
 };
 
-function persistHeritage(heritage: HeritagePairs): void {
-  void AsyncStorage.setItem(HERITAGE_STORAGE_KEY, JSON.stringify(heritage));
+type PairingState = Pick<AppState, 'heritage' | 'assignedAt' | 'primaryByCab' | 'provenance' | 'lastImport'>;
+
+/** Pairings and their sidecar are written together so they can't drift apart. */
+function persistPairings(s: PairingState): void {
+  const meta: PairingMeta = {
+    assignedAt: s.assignedAt,
+    primaryByCab: s.primaryByCab,
+    provenance: s.provenance,
+    lastImport: s.lastImport,
+  };
+  void AsyncStorage.multiSet([
+    [HERITAGE_STORAGE_KEY, JSON.stringify(s.heritage)],
+    [PAIRING_META_KEY, JSON.stringify(meta)],
+  ]);
 }
 
-function persistMeta(s: Pick<AppState, 'assignedAt' | 'primaryByCab'>): void {
-  const payload: PairingMeta = { assignedAt: s.assignedAt, primaryByCab: s.primaryByCab };
-  void AsyncStorage.setItem(PAIRING_META_KEY, JSON.stringify(payload));
-}
-
-/** Drop sidecar entries that no longer describe a live pairing. */
+/**
+ * Drop sidecar entries that no longer describe a live pairing, and make sure
+ * every pairing has provenance (one with none was set by hand before
+ * provenance existed).
+ */
 function pruneMeta(
   heritage: HeritagePairs,
   assignedAt: AssignedAt,
   primaryByCab: PrimaryByCab,
-): PairingMeta {
+  provenance: ProvenanceByUnit,
+): Pick<PairingMeta, 'assignedAt' | 'primaryByCab' | 'provenance'> {
   const at: AssignedAt = {};
   for (const [unit, t] of Object.entries(assignedAt)) if (unit in heritage) at[unit] = t;
   const primary: PrimaryByCab = {};
-  for (const [cab, unit] of Object.entries(primaryByCab)) if (heritage[unit] === cab) primary[cab] = unit;
-  return { assignedAt: at, primaryByCab: primary };
+  for (const [cab, unit] of Object.entries(primaryByCab)) if (heritage[unit]?.includes(cab)) primary[cab] = unit;
+  const prov: ProvenanceByUnit = {};
+  for (const unit of Object.keys(heritage)) {
+    prov[unit] = provenance[unit] ?? { source: 'user', setAt: at[unit] ?? 0 };
+  }
+  return { assignedAt: at, primaryByCab: primary, provenance: prov };
+}
+
+/** Any pairing a manual edit touched becomes the user's own. */
+function markUserEdits(
+  prev: HeritagePairs,
+  next: HeritagePairs,
+  provenance: ProvenanceByUnit,
+  nowMs: number,
+): ProvenanceByUnit {
+  const out = { ...provenance };
+  for (const unit of changedUnits(prev, next)) out[unit] = { source: 'user', setAt: nowMs };
+  return out;
 }
 
 function persistLayerPrefs(s: AppState): void {
@@ -243,23 +296,36 @@ export const useStore = create<AppState>((set, get) => ({
   heritage: {},
   assignedAt: {},
   primaryByCab: {},
+  provenance: {},
+  lastImport: null,
   ...DEFAULT_LAYER_PREFS,
 
   hydratePairings: async () => {
     let heritage: HeritagePairs = {};
     try {
       const raw = await AsyncStorage.getItem(HERITAGE_STORAGE_KEY);
-      if (raw) heritage = JSON.parse(raw) as HeritagePairs;
+      if (raw) {
+        // Older builds stored unit -> one cab; widen to unit -> [cab] and write
+        // the list form back so the migration happens once.
+        heritage = normalizePairs(JSON.parse(raw));
+        const widened = JSON.stringify(heritage);
+        if (widened !== raw) await AsyncStorage.setItem(HERITAGE_STORAGE_KEY, widened);
+      }
     } catch {
       // ignore corrupt/missing storage
     }
 
-    let meta: PairingMeta = { assignedAt: {}, primaryByCab: {} };
+    let meta: PairingMeta = { assignedAt: {}, primaryByCab: {}, provenance: {}, lastImport: null };
     try {
       const raw = await AsyncStorage.getItem(PAIRING_META_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<PairingMeta>;
-        meta = { assignedAt: parsed.assignedAt ?? {}, primaryByCab: parsed.primaryByCab ?? {} };
+        meta = {
+          assignedAt: parsed.assignedAt ?? {},
+          primaryByCab: parsed.primaryByCab ?? {},
+          provenance: parsed.provenance ?? {},
+          lastImport: parsed.lastImport ?? null,
+        };
       } else {
         // First launch on this build: fold any stored sandwich/doubleheader
         // designations into plain dual pairings, then retire the old key.
@@ -267,7 +333,7 @@ export const useStore = create<AppState>((set, get) => ({
         if (legacyRaw) {
           const migrated = migrateDesignations(heritage, JSON.parse(legacyRaw) as LegacyConsistStore);
           heritage = migrated.heritage;
-          meta = { assignedAt: migrated.assignedAt, primaryByCab: migrated.primaryByCab };
+          meta = { ...meta, assignedAt: migrated.assignedAt, primaryByCab: migrated.primaryByCab };
           await AsyncStorage.setItem(HERITAGE_STORAGE_KEY, JSON.stringify(heritage));
           await AsyncStorage.setItem(PAIRING_META_KEY, JSON.stringify(meta));
           await AsyncStorage.removeItem(LEGACY_CONSISTS_KEY);
@@ -277,7 +343,11 @@ export const useStore = create<AppState>((set, get) => ({
       // ignore corrupt sidecar — ordering/primary are advisory, never load-bearing
     }
 
-    set({ heritage, ...pruneMeta(heritage, meta.assignedAt, meta.primaryByCab) });
+    set({
+      heritage,
+      ...pruneMeta(heritage, meta.assignedAt, meta.primaryByCab, meta.provenance),
+      lastImport: meta.lastImport,
+    });
   },
 
   setPlaybackLoading: (date) =>
@@ -389,31 +459,50 @@ export const useStore = create<AppState>((set, get) => ({
     const s = get();
     const { outcome, heritage } = pairUnit(s.heritage, unit, cab, resolution);
     if (outcome.status !== 'ok') return outcome; // caller prompts; nothing changes
+    if (heritage === s.heritage) return outcome; // already exactly there
 
-    const meta = pruneMeta(heritage, { ...s.assignedAt, [unit]: Date.now() }, s.primaryByCab);
+    // Assign, reassign, add-second-unit and replace are all manual edits: the
+    // pairings they touch are the user's from here on.
+    const now = Date.now();
+    const meta = pruneMeta(
+      heritage,
+      { ...s.assignedAt, [unit]: now },
+      s.primaryByCab,
+      markUserEdits(s.heritage, heritage, s.provenance, now),
+    );
     set({ heritage, ...meta });
-    persistHeritage(heritage);
-    persistMeta(meta);
+    persistPairings(get());
     return outcome;
   },
 
-  unpairHeritage: (unit) => {
+  unpairHeritage: (unit, cab) => {
     const s = get();
-    const heritage = unpairUnit(s.heritage, unit);
+    const heritage = unpairUnit(s.heritage, unit, cab);
     if (heritage === s.heritage) return;
-    // A cab that loses its lead unit falls back to whoever remains.
-    const meta = pruneMeta(heritage, s.assignedAt, s.primaryByCab);
+    // A cab that loses its lead unit falls back to whoever remains; a unit
+    // that keeps another cab is now a hand-edited pairing.
+    const meta = pruneMeta(
+      heritage,
+      s.assignedAt,
+      s.primaryByCab,
+      markUserEdits(s.heritage, heritage, s.provenance, Date.now()),
+    );
     set({ heritage, ...meta });
-    persistHeritage(heritage);
-    persistMeta(meta);
+    persistPairings(get());
+  },
+
+  importPairings: (reduction, nowMs = Date.now()) => {
+    const lastImport = summarizeImport(reduction, nowMs);
+    set({ ...storeFromReduction(reduction, nowMs), lastImport });
+    persistPairings(get());
+    return lastImport;
   },
 
   setPrimaryUnit: (cab, unit) => {
     const s = get();
     if (!unitsOnCab(s.heritage, cab).includes(unit)) return;
-    const primaryByCab = { ...s.primaryByCab, [cab]: unit };
-    set({ primaryByCab });
-    persistMeta({ assignedAt: s.assignedAt, primaryByCab });
+    set({ primaryByCab: { ...s.primaryByCab, [cab]: unit } });
+    persistPairings(get());
   },
 
   toggleTrails: () => {
@@ -481,10 +570,12 @@ export const useStore = create<AppState>((set, get) => ({
  */
 export function unitsByCab(heritage: HeritagePairs): Record<string, string[]> {
   const out: Record<string, string[]> = {};
-  for (const [unit, cab] of Object.entries(heritage)) {
-    const list = out[cab];
-    if (list) list.push(unit);
-    else out[cab] = [unit];
+  for (const [unit, cabs] of Object.entries(heritage)) {
+    for (const cab of cabs) {
+      const list = out[cab];
+      if (list) list.push(unit);
+      else out[cab] = [unit];
+    }
   }
   for (const list of Object.values(out)) list.sort((a, b) => a.localeCompare(b));
   return out;
@@ -503,12 +594,26 @@ export function unitsByCab(heritage: HeritagePairs): Record<string, string[]> {
 export function notableLabels(heritage: HeritagePairs, locomotives: UnitInfo[]): Set<string> {
   const notable = new Set(locomotives.filter((u) => u.notable).map((u) => u.unit));
   const out = new Set(notable);
-  for (const [unit, cab] of Object.entries(heritage)) {
+  for (const [unit, cabs] of Object.entries(heritage)) {
     if (!notable.has(unit)) continue;
-    out.add(cab);
-    for (const other of unitsOnCab(heritage, cab)) out.add(other);
+    for (const cab of cabs) {
+      out.add(cab);
+      for (const other of unitsOnCab(heritage, cab)) out.add(other);
+    }
   }
   return out;
+}
+
+/**
+ * Download the Lightning Stripes community snapshot and replace ALL pairings
+ * with it. Atomic: the whole response is fetched, parsed and reduced first, and
+ * only then is the store swapped — any network or parse failure rejects and
+ * leaves every existing pairing exactly as it was. Runs only when called; there
+ * is no background refresh.
+ */
+export async function downloadPairingSnapshot(): Promise<ImportSummary> {
+  const reduction = await fetchPairingSnapshot();
+  return useStore.getState().importPairings(reduction);
 }
 
 /**
