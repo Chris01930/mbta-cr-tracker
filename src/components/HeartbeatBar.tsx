@@ -18,12 +18,14 @@ export function HeartbeatBar({
   onOpenAbout,
   onOpenRoster,
   onOpenDark,
+  onOpenSettings,
 }: {
   onOpenHeritage: () => void;
   onOpenDates: () => void;
   onOpenAbout: () => void;
   onOpenRoster: () => void;
   onOpenDark: () => void;
+  onOpenSettings: () => void;
 }) {
   const mode = useStore((s) => s.mode);
   const heartbeat = useStore((s) => s.heartbeat);
@@ -63,6 +65,9 @@ export function HeartbeatBar({
           </TouchableOpacity>
           <TouchableOpacity style={styles.iconBtn} onPress={onOpenRoster} accessibilityLabel="Train list">
             <Text style={styles.iconText}>☰</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.infoBtn} onPress={onOpenSettings} accessibilityLabel="Settings">
+            <Text style={styles.infoText}>⚙︎</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.iconBtn} onPress={onOpenDates}>
             <Text style={styles.iconText}>Day</Text>
@@ -108,6 +113,14 @@ export function HeartbeatBar({
         )}
         <TouchableOpacity style={styles.infoBtn} onPress={onOpenAbout} accessibilityLabel="About">
           <Text style={styles.infoText}>ⓘ</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          testID="open-settings"
+          style={styles.infoBtn}
+          onPress={onOpenSettings}
+          accessibilityLabel="Settings"
+        >
+          <Text style={styles.infoText}>⚙︎</Text>
         </TouchableOpacity>
         {/* No ☰ list button here: tapping the status area on the left already
             opens the roster (same onOpenRoster), and dropping the duplicate

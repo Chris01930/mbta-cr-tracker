@@ -173,6 +173,26 @@ export async function loadPredictions(
   return grouped;
 }
 
+// --- Predictions across every route (for "next move") ----------------------
+
+/**
+ * Every current prediction on the config route list, with the vehicle and trip
+ * resources included — the raw material for "where does this consist go
+ * next". One request covers the whole network; callers go through the shared
+ * 60s cache in nextMoveStore rather than calling this directly.
+ */
+export async function loadRoutePredictions(signal?: AbortSignal): Promise<JsonApiDoc> {
+  const url = u('/predictions');
+  url.searchParams.set('filter[route]', getConfig().routeFilter);
+  url.searchParams.set('include', 'vehicle,trip');
+  url.searchParams.set('page[limit]', '600');
+  withKey(url);
+
+  const res = await fetch(url.toString(), { signal, headers: { Accept: 'application/vnd.api+json' } });
+  if (!res.ok) throw new Error(`predictions(route): HTTP ${res.status}`);
+  return (await res.json()) as JsonApiDoc;
+}
+
 // --- Trip lookup (lazy, for stream cache misses) ---------------------------
 
 export async function loadTrip(tripId: string, signal?: AbortSignal): Promise<TripAttrs | null> {

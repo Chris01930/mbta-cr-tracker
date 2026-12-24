@@ -20,6 +20,7 @@ import {
 } from '../lib/pairingSnapshot';
 import { classify } from '../lib/units';
 import { resetLastSeenStore, useLastSeenStore } from '../state/lastSeenStore';
+import { useNextMoveStore } from '../state/nextMoveStore';
 import { downloadPairingSnapshot, notableLabels, useStore } from '../state/store';
 import type { Train } from '../types';
 import snapshotFixture from './fixtures/lightningStripes.snapshot.json';
@@ -507,6 +508,8 @@ describe('units manager: download flow and badges', () => {
     await AsyncStorage.clear();
     useConfigStore.setState({ config: DEFAULT_CONFIG });
     resetLastSeenStore();
+    // Next-move predictions: an empty, fresh cache — these tests aren't about it.
+  useNextMoveStore.setState({ trips: [], fetchedAt: Date.now(), state: 'ready' });
     useLastSeenStore.setState({ feed: { schemaVersion: 1, updated: null, cabs: {} }, fetchedAt: Date.now(), feedState: 'ready' });
     useStore.setState({
       mode: 'live', trains: [], selectedKey: null, inspectStage: 0, notableOnly: false,

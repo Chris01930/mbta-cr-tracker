@@ -13,7 +13,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { routeShort } from '../constants/routes';
+import { routeName, routeShort } from '../constants/routes';
 import type { UnitInfo } from '../config/schema';
 import { useConfigStore } from '../config/configStore';
 import { downloadPairingSnapshot, useDisplayedTrains, useStore } from '../state/store';
@@ -45,6 +45,7 @@ import {
 import { useEnsureLastSeen, useUnitStatus } from '../hooks/useLastSeen';
 import { CabRosterRow, RETIRED_TEXT_COLOR } from './CabRosterRow';
 import { CabLastReport, CabStatusLine, LiveLocationLine, UnitStatusLine } from './LastSeen';
+import { NextMoveLine, UnitNextMoveLine } from './NextMove';
 import { PairingBadge, PairingBadges } from './PairingBadge';
 
 /**
@@ -727,6 +728,9 @@ function UnitRow({
           </View>
           {/* Live when reporting (own number or paired cab); else last seen. */}
           <UnitStatusLine unit={unit.unit} cab={paired ? cabs : undefined} />
+          {/* While live: where it goes next. Nothing at all when unassigned —
+              this is a compact row. */}
+          <UnitNextMoveLine unit={unit.unit} cabs={cabs} />
         </View>
       </TouchableOpacity>
       <View style={styles.actions}>
@@ -818,10 +822,11 @@ function UnitDetail({
           <Text style={styles.sectionHeader}>Live</Text>
           <LiveLocationLine train={status.train} />
           <Text style={styles.detailText}>
-            {[trainTitle(status.train), routeShort(status.train.route), status.train.dest ? `to ${status.train.dest}` : null]
+            {[trainTitle(status.train), status.train.dest ? `→ ${status.train.dest}` : null, routeName(status.train.route)]
               .filter(Boolean)
               .join(' · ')}
           </Text>
+          <NextMoveLine label={liveLabel} showAbsence />
           {liveLabel === unit && !paired && (
             <Text style={styles.detailText}>Cab unknown — locomotive-registered consist</Text>
           )}
@@ -921,10 +926,11 @@ function LabelDetail({
           <Text style={styles.sectionHeader}>Live</Text>
           <LiveLocationLine train={live} />
           <Text style={styles.detailText}>
-            {[live.train ? `Trn ${live.train}` : null, routeShort(live.route), live.dest ? `to ${live.dest}` : null]
+            {[live.train ? `Trn ${live.train}` : null, live.dest ? `→ ${live.dest}` : null, routeName(live.route)]
               .filter(Boolean)
               .join(' · ')}
           </Text>
+          <NextMoveLine label={label} showAbsence />
           <View style={styles.detailActions}>
             <TouchableOpacity style={styles.assignBtn} onPress={() => onShowLive(label)}>
               <Text style={styles.assignText}>Show on map</Text>

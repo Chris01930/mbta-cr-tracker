@@ -11,6 +11,7 @@ import {
   sightingKey,
 } from '../lib/heritageWatch';
 import { ensureNotifyPermission, presentNotification } from '../lib/notify';
+import { feedAlertsEnabledFor } from '../state/settingsStore';
 
 /**
  * Fires a local notification when a locomotive worth announcing newly appears
@@ -19,6 +20,8 @@ import { ensureNotifyPermission, presentNotification } from '../lib/notify';
  * limits alerts to notable units. "New" is per live session: the first live poll after entering live
  * mode is a silent baseline (locos already out don't alert), and each cab is
  * announced at most once until the user leaves and re-enters live mode.
+ *
+ * Alerts for a train on a route switched off in Settings are suppressed.
  *
  * Only active in live mode — history scrubbing never notifies. Requests
  * notification permission lazily the first time there's anything to announce.
@@ -57,7 +60,10 @@ export function useHeritageNotifications(): void {
 
     const fresh = newHeritageArrivals(sightings, seen.current);
     for (const s of fresh) seen.current.add(sightingKey(s));
-    const arrivals = fresh.filter((s) => shouldAnnounce(s, notableOnly));
+    // Settings -> Notifications -> route filters: an arrival on a switched-off
+    // route is not announced. Checked here, at notification time — it stays
+    // marked as seen, so switching the route back on doesn't replay it.
+    const arrivals = fresh.filter((s) => shouldAnnounce(s, notableOnly) && feedAlertsEnabledFor(s.route));
     if (arrivals.length === 0) return;
 
     void (async () => {

@@ -10,6 +10,7 @@ import { UnitsSheet } from '../components/UnitsSheet';
 import { markIconFailed, resetIconFailures } from '../lib/iconFallback';
 import { unitIconUrl } from '../lib/units';
 import { resetLastSeenStore, useLastSeenStore } from '../state/lastSeenStore';
+import { useNextMoveStore } from '../state/nextMoveStore';
 import { useStore } from '../state/store';
 import type { Train } from '../types';
 
@@ -52,6 +53,8 @@ beforeEach(() => {
   useConfigStore.setState({ config: DEFAULT_CONFIG });
   resetIconFailures();
   resetLastSeenStore();
+  // Next-move predictions: an empty, fresh cache — these tests aren't about it.
+  useNextMoveStore.setState({ trips: [], fetchedAt: Date.now(), state: 'ready' });
   useLastSeenStore.setState({ feed: { schemaVersion: 1, updated: null, cabs: {} }, fetchedAt: Date.now(), feedState: 'ready' });
   useStore.setState({
     mode: 'live', trains: [], heritage: {}, assignedAt: {}, primaryByCab: {}, provenance: {}, lastImport: null,
@@ -115,7 +118,7 @@ describe('inspect card', () => {
 
   test('loco-registered, no pairing: Loco title, model · scheme, cab unknown', () => {
     const all = open(train('1029'));
-    expect(all).toContain('Loco 1029 · Trn 3045');
+    expect(all).toContain('Loco 1029 · Trn 3045 → Lowell');
     const info = DEFAULT_CONFIG.locoByUnit['1029'];
     expect(all).toContain(`${info.model} · ${info.scheme}`);
     expect(all).toContain('Cab unknown — locomotive-registered consist');
@@ -136,7 +139,7 @@ describe('inspect card', () => {
 
   test('cab-registered and unpaired: Cab title, no locomotive claimed', () => {
     const all = open(train('1812'));
-    expect(all).toContain('Cab 1812 · Trn 3045');
+    expect(all).toContain('Cab 1812 · Trn 3045 → Lowell');
     expect(all.join(' ')).not.toMatch(/LOCOMOTIVE|Cab unknown/);
   });
 
@@ -147,7 +150,7 @@ describe('inspect card', () => {
 
   test('an unknown label is titled Unit and highlighted', () => {
     const all = open(train('9999'));
-    expect(all).toContain('Unit 9999 · Trn 3045');
+    expect(all).toContain('Unit 9999 · Trn 3045 → Lowell');
     expect(all.join(' ')).toMatch(/UNKNOWN LABEL/);
   });
 });

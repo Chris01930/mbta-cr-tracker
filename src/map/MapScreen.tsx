@@ -16,6 +16,7 @@ import { UnitsSheet } from '../components/UnitsSheet';
 import { DatePickerSheet } from '../components/DatePickerSheet';
 import { StationSheet, type StationTarget } from '../components/StationSheet';
 import { AboutSheet } from '../components/AboutSheet';
+import { SettingsSheet } from '../components/SettingsSheet';
 import { RosterSheet } from '../components/RosterSheet';
 import { NotTrackingSheet } from '../components/NotTrackingSheet';
 
@@ -34,6 +35,7 @@ export function MapScreen() {
   const [heritageOpen, setHeritageOpen] = useState(false);
   const [datesOpen, setDatesOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [rosterOpen, setRosterOpen] = useState(false);
   const [darkOpen, setDarkOpen] = useState(false);
   const [station, setStation] = useState<StationTarget | null>(null);
@@ -129,6 +131,7 @@ export function MapScreen() {
             onOpenAbout={() => setAboutOpen(true)}
             onOpenRoster={() => setRosterOpen(true)}
             onOpenDark={() => setDarkOpen(true)}
+            onOpenSettings={() => setSettingsOpen(true)}
           />
           <View style={styles.layerRow} pointerEvents="box-none">
             <LayerToggles />
@@ -145,6 +148,7 @@ export function MapScreen() {
       <UnitsSheet visible={heritageOpen} onClose={() => setHeritageOpen(false)} />
       <DatePickerSheet visible={datesOpen} onClose={() => setDatesOpen(false)} />
       <AboutSheet visible={aboutOpen} onClose={() => setAboutOpen(false)} />
+      <SettingsSheet visible={settingsOpen} onClose={() => setSettingsOpen(false)} />
       <StationSheet target={station} onClose={() => setStation(null)} />
     </View>
   );

@@ -14,6 +14,8 @@ export interface RawRoute {
   seasonal?: boolean;
   event_service?: boolean;
   hidden_in_route_listing?: boolean;
+  /** Which Boston terminal the route works out of (additive; may be absent). */
+  side?: string;
 }
 
 /**
@@ -95,7 +97,11 @@ export interface RouteInfo {
   seasonal: boolean;
   eventService: boolean;
   hidden: boolean;
+  /** North- or south-side route; null when config doesn't say. */
+  side: RouteSide | null;
 }
+
+export type RouteSide = 'north' | 'south';
 
 export type UnitKind = 'cab' | 'loco';
 
@@ -299,6 +305,7 @@ export function normalizeConfig(raw: RawConfig, source: ConfigSource, fallback?:
     seasonal: !!r.seasonal,
     eventService: !!r.event_service,
     hidden: !!r.hidden_in_route_listing,
+    side: r.side === 'north' || r.side === 'south' ? r.side : null,
   }));
   const routeById: Record<string, RouteInfo> = {};
   for (const r of routes) routeById[r.id] = r;

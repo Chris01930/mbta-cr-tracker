@@ -1,6 +1,6 @@
 {
   "schema_version": 6,
-  "updated": "2026-12-05",
+  "updated": "2026-12-22",
   "comment": "Vendored copy of https://trains.chrisnewell.net/config.json (schema v6), used as the offline/first-launch fallback. Refresh by re-copying config.json over this file. NOTE: the live file's `mbta_keys` values are deliberately blanked here — API keys must never be bundled into the app binary; config.json is their only source. Without a key the app falls back to 60s keyless polling.",
   "endpoints": {
     "frames_base": "https://trains.chrisnewell.net/frames/",
@@ -12,75 +12,89 @@
     {
       "id": "CR-Newburyport",
       "name": "Newburyport/Rockport Line",
-      "color": "#4b7bd6"
+      "color": "#4b7bd6",
+      "side": "north"
     },
     {
       "id": "CR-Fitchburg",
       "name": "Fitchburg Line",
-      "color": "#8757c9"
+      "color": "#8757c9",
+      "side": "north"
     },
     {
       "id": "CR-Lowell",
       "name": "Lowell Line",
-      "color": "#2fa4a8"
+      "color": "#2fa4a8",
+      "side": "north"
     },
     {
       "id": "CR-Haverhill",
       "name": "Haverhill Line",
-      "color": "#c9a227"
+      "color": "#c9a227",
+      "side": "north"
     },
     {
       "id": "CR-Worcester",
       "name": "Framingham/Worcester Line",
-      "color": "#e0a028"
+      "color": "#e0a028",
+      "side": "south"
     },
     {
       "id": "CR-Franklin",
       "name": "Franklin/Foxboro Line",
-      "color": "#3aa676"
+      "color": "#3aa676",
+      "side": "south"
     },
     {
       "id": "CR-Needham",
       "name": "Needham Line",
-      "color": "#b0578f"
+      "color": "#b0578f",
+      "side": "south"
     },
     {
       "id": "CR-Providence",
       "name": "Providence/Stoughton Line",
-      "color": "#d95555"
+      "color": "#d95555",
+      "side": "south"
     },
     {
       "id": "CR-NewBedford",
       "name": "Fall River/New Bedford Line",
-      "color": "#5b8c3e"
+      "color": "#5b8c3e",
+      "side": "south"
     },
     {
       "id": "CR-Kingston",
       "name": "Kingston Line",
-      "color": "#7d6bd9"
+      "color": "#7d6bd9",
+      "side": "south"
     },
     {
       "id": "CR-Greenbush",
       "name": "Greenbush Line",
-      "color": "#3fa0c9"
+      "color": "#3fa0c9",
+      "side": "south"
     },
     {
       "id": "CR-Fairmount",
       "name": "Fairmount Line",
-      "color": "#c96a3f"
+      "color": "#c96a3f",
+      "side": "south"
     },
     {
       "id": "CR-Foxboro",
       "name": "Foxboro Event Service",
       "color": "#8a8f3c",
-      "event_service": true
+      "event_service": true,
+      "side": "south"
     },
     {
       "id": "CapeFlyer",
       "name": "CapeFLYER",
       "color": "#2d7f9e",
       "seasonal": true,
-      "hidden_in_route_listing": true
+      "hidden_in_route_listing": true,
+      "side": "south"
     }
   ],
   "live": {

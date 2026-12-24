@@ -8,6 +8,7 @@ import { useHeritageNotifications } from './src/hooks/useHeritageNotifications';
 import { useNotTracking } from './src/hooks/useNotTracking';
 import { useStore } from './src/state/store';
 import { useConfigStore } from './src/config/configStore';
+import { useSettingsStore } from './src/state/settingsStore';
 import { configureNotifications, ensureNotifyPermission } from './src/lib/notify';
 
 /**
@@ -20,6 +21,7 @@ export default function App() {
   const hydrateLayerPrefs = useStore((s) => s.hydrateLayerPrefs);
   const hydrateConfig = useConfigStore((s) => s.hydrate);
   const refreshConfig = useConfigStore((s) => s.refresh);
+  const hydrateSettings = useSettingsStore((s) => s.hydrateSettings);
 
   // Load runtime config (cached copy + fresh fetch), persisted heritage + prefs,
   // and set up notifications (handler + permission) for heritage-arrival alerts.
@@ -29,9 +31,10 @@ export default function App() {
     void refreshConfig();
     void hydratePairings();
     void hydrateLayerPrefs();
+    void hydrateSettings();
     configureNotifications();
     void ensureNotifyPermission();
-  }, [hydrateConfig, refreshConfig, hydratePairings, hydrateLayerPrefs]);
+  }, [hydrateConfig, refreshConfig, hydratePairings, hydrateLayerPrefs, hydrateSettings]);
 
   // Start the live session (seed + stream-or-poll + watchdog).
   useLiveSession();

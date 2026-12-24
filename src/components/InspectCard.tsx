@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo } from 'react';
 import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { loadPredictions, type PredictionRow } from '../api/mbta';
-import { routeColor, routeShort } from '../constants/routes';
+import { routeColor, routeName } from '../constants/routes';
 import { useDisplayedTrains, useStore } from '../state/store';
 import { useConfigStore } from '../config/configStore';
 import { enginesForLabel, type PairingProvenance } from '../lib/pairing';
@@ -10,15 +10,19 @@ import { classify, labelTitle, locoInfo, modelSchemeLine, unitCategoryLine, unit
 import { UNKNOWN_ACCENT } from '../lib/markerStyle';
 import { markIconFailed, useUsableIconUrl } from '../lib/iconFallback';
 import { findByKey, mphLabel, prettyStatus } from '../lib/format';
-import { trainKey, trainTitle } from '../lib/trains';
+import { trainChipTitle, trainHeaderTitle, trainKey } from '../lib/trains';
 import { formatClock } from '../lib/time';
 import { CabLastReport } from './LastSeen';
+import { NextMoveLine } from './NextMove';
 
 /**
  * Bottom inspect card driven by the per-train tap cycle:
- *   stage 1 -> label chip (Cab ### · Trn ## / Loco ### · Trn ## / Unit ###)
- *   stage 2 -> details (destination, status, mph, the locomotives on it)
- *   stage 3 -> next stops (predictions, auto-loaded on entry)
+ *   stage 1 -> label chip with the destination ("Cab ### · Trn ## → Rockport";
+ *              the route name only when there is no destination)
+ *   stage 2 -> details: destination header, route display name beneath it,
+ *              status, mph, the locomotives on it, and its next move
+ *   stage 3 -> next stops (predictions, auto-loaded on entry) and up to two
+ *              next moves
  *   (tap again dismisses)
  * Tapping the card advances the stage; the marker tap sets/advances too.
  *
@@ -105,9 +109,17 @@ export function InspectCard() {
         {/* Stage 1+: chip */}
         <View style={styles.chipRow}>
           <View style={[styles.routeDot, { backgroundColor: color }]} />
-          <Text style={styles.chip}>{trainTitle(train)}</Text>
-          <Text style={styles.route}>{routeShort(train.route)}</Text>
+          <Text testID="inspect-title" style={styles.chip}>
+            {stage === 1 ? trainChipTitle(train) : trainHeaderTitle(train)}
+          </Text>
         </View>
+        {/* Expanded: destination stays primary in the header, with the route's
+            display name as the secondary line. */}
+        {stage >= 2 && !!train.route && (
+          <Text testID="inspect-route" style={styles.routeLine}>
+            {routeName(train.route)}
+          </Text>
+        )}
 
         {/* Ghost tag (whenever selected) */}
         {train.isGhost && (
@@ -146,9 +158,13 @@ export function InspectCard() {
         {/* Stage 2+: details */}
         {stage >= 2 && (
           <View style={styles.details}>
-            <Detail label="Destination" value={train.dest ?? '—'} />
             <Detail label="Status" value={prettyStatus(train.status)} />
             <Detail label="Speed" value={mphLabel(train.spd)} />
+            {/* Where this consist goes next (live only — a past frame has no
+                "next"). The fullest screen also shows the move after that. */}
+            {mode === 'live' && !!label && (
+              <NextMoveLine label={label} max={stage >= 3 ? 2 : 1} showAbsence />
+            )}
             {/* Locomotive-registered: what the engine is, and the cab riding
                 the other end (reverse pairing lookup). */}
             {kind === 'loco' && (
@@ -356,8 +372,8 @@ const styles = StyleSheet.create({
   },
   chipRow: { flexDirection: 'row', alignItems: 'center' },
   routeDot: { width: 12, height: 12, borderRadius: 6, marginRight: 8 },
-  chip: { color: '#fff', fontWeight: '800', fontSize: 15 },
-  route: { color: '#B9BEC7', fontSize: 12, marginLeft: 'auto' },
+  chip: { color: '#fff', fontWeight: '800', fontSize: 15, flexShrink: 1 },
+  routeLine: { color: '#B9BEC7', fontSize: 12, marginTop: 3, marginLeft: 20 },
   heritageTag: {
     marginTop: 8,
     alignSelf: 'flex-start',

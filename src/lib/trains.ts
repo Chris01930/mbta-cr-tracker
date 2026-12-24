@@ -1,4 +1,5 @@
 import type { Train } from '../types';
+import { routeName } from '../constants/routes';
 import { labelTitle } from './units';
 
 /**
@@ -27,6 +28,28 @@ export function trainLabel(t: Train): string {
 export function trainTitle(t: Train): string {
   if (t.cab) return `${labelTitle(t.cab)} · Trn ${t.train ?? '—'}`;
   return t.vid ? `Ghost ${t.vid}` : 'Ghost';
+}
+
+/**
+ * The compact label chip (first tap): the title plus where the train is GOING,
+ * "Cab 1801 · Trn 1041 → Rockport". The line name alone is ambiguous on a
+ * branched line — "Newburyport/Rockport" doesn't say which branch — so the
+ * destination leads. With no destination (a ghost or zombie trip) the route's
+ * display name stands in.
+ */
+export function trainChipTitle(t: Train): string {
+  const title = trainTitle(t);
+  if (t.dest) return `${title} → ${t.dest}`;
+  return t.route ? `${title} · ${routeName(t.route)}` : title;
+}
+
+/**
+ * The expanded-screen header: destination primary ("… → Rockport"); the route
+ * display name is shown separately beneath it, so it is not repeated here.
+ */
+export function trainHeaderTitle(t: Train): string {
+  const title = trainTitle(t);
+  return t.dest ? `${title} → ${t.dest}` : title;
 }
 
 /**
