@@ -48,6 +48,10 @@ export const MAX_NEXT_MOVES = 2;
  * The vehicle LABEL is read from the included vehicle resource; the
  * relationship id is only a key into `included` and is never assumed to equal
  * the label. A trip with no departure time at all is dropped.
+ *
+ * Grouping is by trip id alone, never by route: a multi-route trip (Franklin
+ * via Fairmount, Foxboro) comes back once per listed route, and must still be
+ * a single entry so it cannot appear twice in "After this".
  */
 export function reducePredictions(doc: JsonApiDoc): PredictedTrip[] {
   const trips = new Map<string, { name: string | null; headsign: string | null }>();

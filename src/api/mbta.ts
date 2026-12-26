@@ -145,12 +145,26 @@ export async function loadPredictions(
 
   const res = await fetch(url.toString(), { signal, headers: { Accept: 'application/vnd.api+json' } });
   if (!res.ok) throw new Error(`predictions: HTTP ${res.status}`);
-  const doc = (await res.json()) as JsonApiDoc;
+  return groupPredictionRows((await res.json()) as JsonApiDoc);
+}
 
+/**
+ * Predictions (with `include=stop`) -> rows per trip, in stop order.
+ *
+ * A multi-route trip (Franklin trains via the Fairmount Line, Foxboro
+ * trains) is listed under each of its routes, and the API returns one
+ * prediction record per route for every stop — identical times, differing
+ * only in the route relationship. A stop call is identified by trip +
+ * stop_sequence + stop, so those collapse to one row (first occurrence wins)
+ * however many records back it.
+ */
+export function groupPredictionRows(doc: JsonApiDoc): Map<string, PredictionRow[]> {
+  const grouped = new Map<string, PredictionRow[]>();
   const stopNames = new Map<string, string>();
   for (const inc of doc.included ?? []) {
     if (inc.type === 'stop') stopNames.set(inc.id, (inc.attributes?.name as string) ?? inc.id);
   }
+  const seen = new Set<string>();
   const list = Array.isArray(doc.data) ? doc.data : [];
   for (const p of list) {
     const a = p.attributes ?? {};
@@ -159,10 +173,14 @@ export async function loadPredictions(
     const tripId = p.relationships?.trip?.data?.id;
     const stopId = p.relationships?.stop?.data?.id;
     if (!tripId) continue;
+    const stopSequence = (a.stop_sequence as number) ?? 0;
+    const call = `${tripId}|${stopSequence}|${stopId ?? ''}`;
+    if (seen.has(call)) continue;
+    seen.add(call);
     const row: PredictionRow = {
       tripId,
       stopName: stopId ? stopNames.get(stopId) ?? stopId : '—',
-      stopSequence: (a.stop_sequence as number) ?? 0,
+      stopSequence,
       time,
     };
     const arr = grouped.get(tripId) ?? [];
@@ -171,6 +189,28 @@ export async function loadPredictions(
   }
   for (const arr of grouped.values()) arr.sort((x, y) => x.stopSequence - y.stopSequence);
   return grouped;
+}
+
+/**
+ * The rows the "Next stops" list renders: stops not yet passed (a minute's
+ * grace), exactly one per stop call. Each row's `key` is its stop_sequence
+ * (plus the stop, for the rare feed row without a sequence), so a stop renders
+ * once regardless of how many prediction records back it.
+ */
+export function upcomingStops(
+  rows: readonly PredictionRow[] | null | undefined,
+  nowMs: number = Date.now(),
+): (PredictionRow & { key: string })[] {
+  const out: (PredictionRow & { key: string })[] = [];
+  const seen = new Set<string>();
+  for (const r of rows ?? []) {
+    if (new Date(r.time).getTime() < nowMs - 60_000) continue; // drop past stops
+    const key = `${r.stopSequence}|${r.stopName}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ ...r, key });
+  }
+  return out;
 }
 
 // --- Predictions across every route (for "next move") ----------------------

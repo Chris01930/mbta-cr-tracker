@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo } from 'react';
 import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { loadPredictions, type PredictionRow } from '../api/mbta';
+import { loadPredictions, upcomingStops, type PredictionRow } from '../api/mbta';
 import { routeColor, routeName } from '../constants/routes';
 import { useDisplayedTrains, useStore } from '../state/store';
 import { useConfigStore } from '../config/configStore';
@@ -326,9 +326,7 @@ function NextStops({
   loading: boolean;
   onRefresh: () => void;
 }) {
-  const rows = (tripId ? predictions[tripId] : undefined) ?? [];
-  const now = Date.now();
-  const future = rows.filter((r) => new Date(r.time).getTime() >= now - 60_000); // drop past stops
+  const future = upcomingStops(tripId ? predictions[tripId] : undefined);
   return (
     <View>
       <View style={styles.stopsHeader}>
@@ -350,8 +348,8 @@ function NextStops({
           showsVerticalScrollIndicator
           keyboardShouldPersistTaps="handled"
         >
-          {future.map((r, i) => (
-            <View key={`${r.stopSequence}-${i}`} style={styles.stopRow}>
+          {future.map((r) => (
+            <View key={r.key} testID="stop-row" style={styles.stopRow}>
               <Text style={styles.stopName} numberOfLines={1}>
                 {r.stopName}
               </Text>

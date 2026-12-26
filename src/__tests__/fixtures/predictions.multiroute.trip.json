@@ -1,0 +1,776 @@
+{
+ "data": [
+  {
+   "type": "prediction",
+   "id": "prediction-FallWKNDBaseLstops-876455-7515-FB-0109-01-90-CR-Franklin",
+   "attributes": {
+    "arrival_time": "2026-12-25T20:27:42-05:00",
+    "departure_time": "2026-12-25T20:28:32-05:00",
+    "stop_sequence": 90
+   },
+   "relationships": {
+    "route": {
+     "data": {
+      "id": "CR-Franklin",
+      "type": "route"
+     }
+    },
+    "stop": {
+     "data": {
+      "id": "FB-0109-01",
+      "type": "stop"
+     }
+    },
+    "trip": {
+     "data": {
+      "id": "FallWKNDBaseLstops-876455-7515",
+      "type": "trip"
+     }
+    },
+    "vehicle": {
+     "data": {
+      "id": "1814",
+      "type": "vehicle"
+     }
+    }
+   }
+  },
+  {
+   "type": "prediction",
+   "id": "prediction-FallWKNDBaseLstops-876455-7515-FB-0109-01-90-CR-Fairmount",
+   "attributes": {
+    "arrival_time": "2026-12-25T20:27:42-05:00",
+    "departure_time": "2026-12-25T20:28:32-05:00",
+    "stop_sequence": 90
+   },
+   "relationships": {
+    "route": {
+     "data": {
+      "id": "CR-Fairmount",
+      "type": "route"
+     }
+    },
+    "stop": {
+     "data": {
+      "id": "FB-0109-01",
+      "type": "stop"
+     }
+    },
+    "trip": {
+     "data": {
+      "id": "FallWKNDBaseLstops-876455-7515",
+      "type": "trip"
+     }
+    },
+    "vehicle": {
+     "data": {
+      "id": "1814",
+      "type": "vehicle"
+     }
+    }
+   }
+  },
+  {
+   "type": "prediction",
+   "id": "prediction-FallWKNDBaseLstops-876455-7515-FB-0118-01-100-CR-Franklin",
+   "attributes": {
+    "arrival_time": "2026-12-25T20:29:56-05:00",
+    "departure_time": "2026-12-25T20:30:46-05:00",
+    "stop_sequence": 100
+   },
+   "relationships": {
+    "route": {
+     "data": {
+      "id": "CR-Franklin",
+      "type": "route"
+     }
+    },
+    "stop": {
+     "data": {
+      "id": "FB-0118-01",
+      "type": "stop"
+     }
+    },
+    "trip": {
+     "data": {
+      "id": "FallWKNDBaseLstops-876455-7515",
+      "type": "trip"
+     }
+    },
+    "vehicle": {
+     "data": {
+      "id": "1814",
+      "type": "vehicle"
+     }
+    }
+   }
+  },
+  {
+   "type": "prediction",
+   "id": "prediction-FallWKNDBaseLstops-876455-7515-FB-0118-01-100-CR-Fairmount",
+   "attributes": {
+    "arrival_time": "2026-12-25T20:29:56-05:00",
+    "departure_time": "2026-12-25T20:30:46-05:00",
+    "stop_sequence": 100
+   },
+   "relationships": {
+    "route": {
+     "data": {
+      "id": "CR-Fairmount",
+      "type": "route"
+     }
+    },
+    "stop": {
+     "data": {
+      "id": "FB-0118-01",
+      "type": "stop"
+     }
+    },
+    "trip": {
+     "data": {
+      "id": "FallWKNDBaseLstops-876455-7515",
+      "type": "trip"
+     }
+    },
+    "vehicle": {
+     "data": {
+      "id": "1814",
+      "type": "vehicle"
+     }
+    }
+   }
+  },
+  {
+   "type": "prediction",
+   "id": "prediction-FallWKNDBaseLstops-876455-7515-FB-0125-01-110-CR-Franklin",
+   "attributes": {
+    "arrival_time": "2026-12-25T20:32:20-05:00",
+    "departure_time": "2026-12-25T20:33:10-05:00",
+    "stop_sequence": 110
+   },
+   "relationships": {
+    "route": {
+     "data": {
+      "id": "CR-Franklin",
+      "type": "route"
+     }
+    },
+    "stop": {
+     "data": {
+      "id": "FB-0125-01",
+      "type": "stop"
+     }
+    },
+    "trip": {
+     "data": {
+      "id": "FallWKNDBaseLstops-876455-7515",
+      "type": "trip"
+     }
+    },
+    "vehicle": {
+     "data": {
+      "id": "1814",
+      "type": "vehicle"
+     }
+    }
+   }
+  },
+  {
+   "type": "prediction",
+   "id": "prediction-FallWKNDBaseLstops-876455-7515-FB-0125-01-110-CR-Fairmount",
+   "attributes": {
+    "arrival_time": "2026-12-25T20:32:20-05:00",
+    "departure_time": "2026-12-25T20:33:10-05:00",
+    "stop_sequence": 110
+   },
+   "relationships": {
+    "route": {
+     "data": {
+      "id": "CR-Fairmount",
+      "type": "route"
+     }
+    },
+    "stop": {
+     "data": {
+      "id": "FB-0125-01",
+      "type": "stop"
+     }
+    },
+    "trip": {
+     "data": {
+      "id": "FallWKNDBaseLstops-876455-7515",
+      "type": "trip"
+     }
+    },
+    "vehicle": {
+     "data": {
+      "id": "1814",
+      "type": "vehicle"
+     }
+    }
+   }
+  },
+  {
+   "type": "prediction",
+   "id": "prediction-FallWKNDBaseLstops-876455-7515-FB-0143-01-120-CR-Franklin",
+   "attributes": {
+    "arrival_time": "2026-12-25T20:36:15-05:00",
+    "departure_time": "2026-12-25T20:37:05-05:00",
+    "stop_sequence": 120
+   },
+   "relationships": {
+    "route": {
+     "data": {
+      "id": "CR-Franklin",
+      "type": "route"
+     }
+    },
+    "stop": {
+     "data": {
+      "id": "FB-0143-01",
+      "type": "stop"
+     }
+    },
+    "trip": {
+     "data": {
+      "id": "FallWKNDBaseLstops-876455-7515",
+      "type": "trip"
+     }
+    },
+    "vehicle": {
+     "data": {
+      "id": "1814",
+      "type": "vehicle"
+     }
+    }
+   }
+  },
+  {
+   "type": "prediction",
+   "id": "prediction-FallWKNDBaseLstops-876455-7515-FB-0143-01-120-CR-Fairmount",
+   "attributes": {
+    "arrival_time": "2026-12-25T20:36:15-05:00",
+    "departure_time": "2026-12-25T20:37:05-05:00",
+    "stop_sequence": 120
+   },
+   "relationships": {
+    "route": {
+     "data": {
+      "id": "CR-Fairmount",
+      "type": "route"
+     }
+    },
+    "stop": {
+     "data": {
+      "id": "FB-0143-01",
+      "type": "stop"
+     }
+    },
+    "trip": {
+     "data": {
+      "id": "FallWKNDBaseLstops-876455-7515",
+      "type": "trip"
+     }
+    },
+    "vehicle": {
+     "data": {
+      "id": "1814",
+      "type": "vehicle"
+     }
+    }
+   }
+  },
+  {
+   "type": "prediction",
+   "id": "prediction-FallWKNDBaseLstops-876455-7515-FB-0148-01-130-CR-Franklin",
+   "attributes": {
+    "arrival_time": "2026-12-25T20:38:12-05:00",
+    "departure_time": "2026-12-25T20:39:02-05:00",
+    "stop_sequence": 130
+   },
+   "relationships": {
+    "route": {
+     "data": {
+      "id": "CR-Franklin",
+      "type": "route"
+     }
+    },
+    "stop": {
+     "data": {
+      "id": "FB-0148-01",
+      "type": "stop"
+     }
+    },
+    "trip": {
+     "data": {
+      "id": "FallWKNDBaseLstops-876455-7515",
+      "type": "trip"
+     }
+    },
+    "vehicle": {
+     "data": {
+      "id": "1814",
+      "type": "vehicle"
+     }
+    }
+   }
+  },
+  {
+   "type": "prediction",
+   "id": "prediction-FallWKNDBaseLstops-876455-7515-FB-0148-01-130-CR-Fairmount",
+   "attributes": {
+    "arrival_time": "2026-12-25T20:38:12-05:00",
+    "departure_time": "2026-12-25T20:39:02-05:00",
+    "stop_sequence": 130
+   },
+   "relationships": {
+    "route": {
+     "data": {
+      "id": "CR-Fairmount",
+      "type": "route"
+     }
+    },
+    "stop": {
+     "data": {
+      "id": "FB-0148-01",
+      "type": "stop"
+     }
+    },
+    "trip": {
+     "data": {
+      "id": "FallWKNDBaseLstops-876455-7515",
+      "type": "trip"
+     }
+    },
+    "vehicle": {
+     "data": {
+      "id": "1814",
+      "type": "vehicle"
+     }
+    }
+   }
+  },
+  {
+   "type": "prediction",
+   "id": "prediction-FallWKNDBaseLstops-876455-7515-FB-0166-S-140-CR-Franklin",
+   "attributes": {
+    "arrival_time": "2026-12-25T20:41:50-05:00",
+    "departure_time": "2026-12-25T20:42:40-05:00",
+    "stop_sequence": 140
+   },
+   "relationships": {
+    "route": {
+     "data": {
+      "id": "CR-Franklin",
+      "type": "route"
+     }
+    },
+    "stop": {
+     "data": {
+      "id": "FB-0166-S",
+      "type": "stop"
+     }
+    },
+    "trip": {
+     "data": {
+      "id": "FallWKNDBaseLstops-876455-7515",
+      "type": "trip"
+     }
+    },
+    "vehicle": {
+     "data": {
+      "id": "1814",
+      "type": "vehicle"
+     }
+    }
+   }
+  },
+  {
+   "type": "prediction",
+   "id": "prediction-FallWKNDBaseLstops-876455-7515-FB-0166-S-140-CR-Fairmount",
+   "attributes": {
+    "arrival_time": "2026-12-25T20:41:50-05:00",
+    "departure_time": "2026-12-25T20:42:40-05:00",
+    "stop_sequence": 140
+   },
+   "relationships": {
+    "route": {
+     "data": {
+      "id": "CR-Fairmount",
+      "type": "route"
+     }
+    },
+    "stop": {
+     "data": {
+      "id": "FB-0166-S",
+      "type": "stop"
+     }
+    },
+    "trip": {
+     "data": {
+      "id": "FallWKNDBaseLstops-876455-7515",
+      "type": "trip"
+     }
+    },
+    "vehicle": {
+     "data": {
+      "id": "1814",
+      "type": "vehicle"
+     }
+    }
+   }
+  },
+  {
+   "type": "prediction",
+   "id": "prediction-FallWKNDBaseLstops-876455-7515-FB-0191-S-150-CR-Franklin",
+   "attributes": {
+    "arrival_time": "2026-12-25T20:47:18-05:00",
+    "departure_time": "2026-12-25T20:48:08-05:00",
+    "stop_sequence": 150
+   },
+   "relationships": {
+    "route": {
+     "data": {
+      "id": "CR-Franklin",
+      "type": "route"
+     }
+    },
+    "stop": {
+     "data": {
+      "id": "FB-0191-S",
+      "type": "stop"
+     }
+    },
+    "trip": {
+     "data": {
+      "id": "FallWKNDBaseLstops-876455-7515",
+      "type": "trip"
+     }
+    },
+    "vehicle": {
+     "data": {
+      "id": "1814",
+      "type": "vehicle"
+     }
+    }
+   }
+  },
+  {
+   "type": "prediction",
+   "id": "prediction-FallWKNDBaseLstops-876455-7515-FB-0191-S-150-CR-Fairmount",
+   "attributes": {
+    "arrival_time": "2026-12-25T20:47:18-05:00",
+    "departure_time": "2026-12-25T20:48:08-05:00",
+    "stop_sequence": 150
+   },
+   "relationships": {
+    "route": {
+     "data": {
+      "id": "CR-Fairmount",
+      "type": "route"
+     }
+    },
+    "stop": {
+     "data": {
+      "id": "FB-0191-S",
+      "type": "stop"
+     }
+    },
+    "trip": {
+     "data": {
+      "id": "FallWKNDBaseLstops-876455-7515",
+      "type": "trip"
+     }
+    },
+    "vehicle": {
+     "data": {
+      "id": "1814",
+      "type": "vehicle"
+     }
+    }
+   }
+  },
+  {
+   "type": "prediction",
+   "id": "prediction-FallWKNDBaseLstops-876455-7515-FB-0230-S-160-CR-Franklin",
+   "attributes": {
+    "arrival_time": "2026-12-25T20:53:17-05:00",
+    "departure_time": "2026-12-25T20:54:07-05:00",
+    "stop_sequence": 160
+   },
+   "relationships": {
+    "route": {
+     "data": {
+      "id": "CR-Franklin",
+      "type": "route"
+     }
+    },
+    "stop": {
+     "data": {
+      "id": "FB-0230-S",
+      "type": "stop"
+     }
+    },
+    "trip": {
+     "data": {
+      "id": "FallWKNDBaseLstops-876455-7515",
+      "type": "trip"
+     }
+    },
+    "vehicle": {
+     "data": {
+      "id": "1814",
+      "type": "vehicle"
+     }
+    }
+   }
+  },
+  {
+   "type": "prediction",
+   "id": "prediction-FallWKNDBaseLstops-876455-7515-FB-0230-S-160-CR-Fairmount",
+   "attributes": {
+    "arrival_time": "2026-12-25T20:53:17-05:00",
+    "departure_time": "2026-12-25T20:54:07-05:00",
+    "stop_sequence": 160
+   },
+   "relationships": {
+    "route": {
+     "data": {
+      "id": "CR-Fairmount",
+      "type": "route"
+     }
+    },
+    "stop": {
+     "data": {
+      "id": "FB-0230-S",
+      "type": "stop"
+     }
+    },
+    "trip": {
+     "data": {
+      "id": "FallWKNDBaseLstops-876455-7515",
+      "type": "trip"
+     }
+    },
+    "vehicle": {
+     "data": {
+      "id": "1814",
+      "type": "vehicle"
+     }
+    }
+   }
+  },
+  {
+   "type": "prediction",
+   "id": "prediction-FallWKNDBaseLstops-876455-7515-FB-0275-S-170-CR-Franklin",
+   "attributes": {
+    "arrival_time": "2026-12-25T21:03:23-05:00",
+    "departure_time": "2026-12-25T21:04:13-05:00",
+    "stop_sequence": 170
+   },
+   "relationships": {
+    "route": {
+     "data": {
+      "id": "CR-Franklin",
+      "type": "route"
+     }
+    },
+    "stop": {
+     "data": {
+      "id": "FB-0275-S",
+      "type": "stop"
+     }
+    },
+    "trip": {
+     "data": {
+      "id": "FallWKNDBaseLstops-876455-7515",
+      "type": "trip"
+     }
+    },
+    "vehicle": {
+     "data": {
+      "id": "1814",
+      "type": "vehicle"
+     }
+    }
+   }
+  },
+  {
+   "type": "prediction",
+   "id": "prediction-FallWKNDBaseLstops-876455-7515-FB-0275-S-170-CR-Fairmount",
+   "attributes": {
+    "arrival_time": "2026-12-25T21:03:23-05:00",
+    "departure_time": "2026-12-25T21:04:13-05:00",
+    "stop_sequence": 170
+   },
+   "relationships": {
+    "route": {
+     "data": {
+      "id": "CR-Fairmount",
+      "type": "route"
+     }
+    },
+    "stop": {
+     "data": {
+      "id": "FB-0275-S",
+      "type": "stop"
+     }
+    },
+    "trip": {
+     "data": {
+      "id": "FallWKNDBaseLstops-876455-7515",
+      "type": "trip"
+     }
+    },
+    "vehicle": {
+     "data": {
+      "id": "1814",
+      "type": "vehicle"
+     }
+    }
+   }
+  },
+  {
+   "type": "prediction",
+   "id": "prediction-FallWKNDBaseLstops-876455-7515-FB-0303-S-180-CR-Franklin",
+   "attributes": {
+    "arrival_time": "2026-12-25T21:10:43-05:00",
+    "departure_time": null,
+    "stop_sequence": 180
+   },
+   "relationships": {
+    "route": {
+     "data": {
+      "id": "CR-Franklin",
+      "type": "route"
+     }
+    },
+    "stop": {
+     "data": {
+      "id": "FB-0303-S",
+      "type": "stop"
+     }
+    },
+    "trip": {
+     "data": {
+      "id": "FallWKNDBaseLstops-876455-7515",
+      "type": "trip"
+     }
+    },
+    "vehicle": {
+     "data": {
+      "id": "1814",
+      "type": "vehicle"
+     }
+    }
+   }
+  },
+  {
+   "type": "prediction",
+   "id": "prediction-FallWKNDBaseLstops-876455-7515-FB-0303-S-180-CR-Fairmount",
+   "attributes": {
+    "arrival_time": "2026-12-25T21:10:43-05:00",
+    "departure_time": null,
+    "stop_sequence": 180
+   },
+   "relationships": {
+    "route": {
+     "data": {
+      "id": "CR-Fairmount",
+      "type": "route"
+     }
+    },
+    "stop": {
+     "data": {
+      "id": "FB-0303-S",
+      "type": "stop"
+     }
+    },
+    "trip": {
+     "data": {
+      "id": "FallWKNDBaseLstops-876455-7515",
+      "type": "trip"
+     }
+    },
+    "vehicle": {
+     "data": {
+      "id": "1814",
+      "type": "vehicle"
+     }
+    }
+   }
+  }
+ ],
+ "included": [
+  {
+   "type": "stop",
+   "id": "FB-0109-01",
+   "attributes": {
+    "name": "Endicott"
+   }
+  },
+  {
+   "type": "stop",
+   "id": "FB-0118-01",
+   "attributes": {
+    "name": "Dedham Corporate Center"
+   }
+  },
+  {
+   "type": "stop",
+   "id": "FB-0125-01",
+   "attributes": {
+    "name": "Islington"
+   }
+  },
+  {
+   "type": "stop",
+   "id": "FB-0143-01",
+   "attributes": {
+    "name": "Norwood Depot"
+   }
+  },
+  {
+   "type": "stop",
+   "id": "FB-0148-01",
+   "attributes": {
+    "name": "Norwood Central"
+   }
+  },
+  {
+   "type": "stop",
+   "id": "FB-0166-S",
+   "attributes": {
+    "name": "Windsor Gardens"
+   }
+  },
+  {
+   "type": "stop",
+   "id": "FB-0191-S",
+   "attributes": {
+    "name": "Walpole"
+   }
+  },
+  {
+   "type": "stop",
+   "id": "FB-0230-S",
+   "attributes": {
+    "name": "Norfolk"
+   }
+  },
+  {
+   "type": "stop",
+   "id": "FB-0275-S",
+   "attributes": {
+    "name": "Franklin"
+   }
+  },
+  {
+   "type": "stop",
+   "id": "FB-0303-S",
+   "attributes": {
+    "name": "Forge Park/495"
+   }
+  }
+ ]
+}
