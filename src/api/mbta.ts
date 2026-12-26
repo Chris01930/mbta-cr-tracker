@@ -233,6 +233,47 @@ export async function loadRoutePredictions(signal?: AbortSignal): Promise<JsonAp
   return (await res.json()) as JsonApiDoc;
 }
 
+// --- Schedules for "possible next runs" -------------------------------------
+
+/** One trip's timetable on a service date (used for its terminal arrival). */
+export async function loadTripSchedule(tripId: string, date: string, signal?: AbortSignal): Promise<JsonApiDoc> {
+  const url = u('/schedules');
+  url.searchParams.set('filter[trip]', tripId);
+  url.searchParams.set('filter[date]', date);
+  url.searchParams.set('fields[schedule]', 'arrival_time,departure_time,stop_sequence');
+  withKey(url);
+
+  const res = await fetch(url.toString(), { signal, headers: { Accept: 'application/vnd.api+json' } });
+  if (!res.ok) throw new Error(`schedules(trip): HTTP ${res.status}`);
+  return (await res.json()) as JsonApiDoc;
+}
+
+/**
+ * Outbound departures scheduled from a terminal inside a service-day window.
+ * `minTime`/`maxTime` are service-day clock text ("23:40" .. "24:50") on the
+ * ONE service `date` — see lib/turnCandidates.
+ */
+export async function loadTerminalDepartures(
+  q: { stopId: string; date: string; minTime: string; maxTime: string; routeIds: readonly string[] },
+  signal?: AbortSignal,
+): Promise<JsonApiDoc> {
+  const url = u('/schedules');
+  url.searchParams.set('filter[stop]', q.stopId);
+  url.searchParams.set('filter[direction_id]', '0');
+  url.searchParams.set('filter[date]', q.date);
+  url.searchParams.set('filter[min_time]', q.minTime);
+  url.searchParams.set('filter[max_time]', q.maxTime);
+  url.searchParams.set('filter[route]', q.routeIds.join(','));
+  url.searchParams.set('include', 'trip');
+  url.searchParams.set('fields[schedule]', 'arrival_time,departure_time,direction_id,stop_sequence');
+  url.searchParams.set('fields[trip]', 'name,headsign');
+  withKey(url);
+
+  const res = await fetch(url.toString(), { signal, headers: { Accept: 'application/vnd.api+json' } });
+  if (!res.ok) throw new Error(`schedules(terminal): HTTP ${res.status}`);
+  return (await res.json()) as JsonApiDoc;
+}
+
 // --- Trip lookup (lazy, for stream cache misses) ---------------------------
 
 export async function loadTrip(tripId: string, signal?: AbortSignal): Promise<TripAttrs | null> {

@@ -1,0 +1,272 @@
+{
+ "data": [
+  {
+   "type": "schedule",
+   "id": "schedule-BaseSouthWeekday-876932-8027-NEC-2287-0",
+   "attributes": {
+    "arrival_time": null,
+    "departure_time": "2026-12-28T21:08:00-05:00",
+    "direction_id": 0,
+    "stop_sequence": 0
+   },
+   "relationships": {
+    "route": {
+     "data": {
+      "id": "CR-NewBedford",
+      "type": "route"
+     }
+    },
+    "stop": {
+     "data": {
+      "id": "NEC-2287",
+      "type": "stop"
+     }
+    },
+    "trip": {
+     "data": {
+      "id": "BaseSouthWeekday-876932-8027",
+      "type": "trip"
+     }
+    }
+   }
+  },
+  {
+   "type": "schedule",
+   "id": "schedule-BaseSouthWeekday-877137-5039-NEC-2287-0",
+   "attributes": {
+    "arrival_time": null,
+    "departure_time": "2026-12-28T21:00:00-05:00",
+    "direction_id": 0,
+    "stop_sequence": 0
+   },
+   "relationships": {
+    "route": {
+     "data": {
+      "id": "CR-Worcester",
+      "type": "route"
+     }
+    },
+    "stop": {
+     "data": {
+      "id": "NEC-2287",
+      "type": "stop"
+     }
+    },
+    "trip": {
+     "data": {
+      "id": "BaseSouthWeekday-877137-5039",
+      "type": "trip"
+     }
+    }
+   }
+  },
+  {
+   "type": "schedule",
+   "id": "schedule-BaseSouthWeekday-877198-7037-NEC-2287-0",
+   "attributes": {
+    "arrival_time": null,
+    "departure_time": "2026-12-28T20:10:00-05:00",
+    "direction_id": 0,
+    "stop_sequence": 0
+   },
+   "relationships": {
+    "route": {
+     "data": {
+      "id": "CR-Franklin",
+      "type": "route"
+     }
+    },
+    "stop": {
+     "data": {
+      "id": "NEC-2287",
+      "type": "stop"
+     }
+    },
+    "trip": {
+     "data": {
+      "id": "BaseSouthWeekday-877198-7037",
+      "type": "trip"
+     }
+    }
+   }
+  },
+  {
+   "type": "schedule",
+   "id": "schedule-BaseSouthWeekday-877281-6329-NEC-2287-0",
+   "attributes": {
+    "arrival_time": null,
+    "departure_time": "2026-12-28T21:00:00-05:00",
+    "direction_id": 0,
+    "stop_sequence": 0
+   },
+   "relationships": {
+    "route": {
+     "data": {
+      "id": "CR-Providence",
+      "type": "route"
+     }
+    },
+    "stop": {
+     "data": {
+      "id": "NEC-2287",
+      "type": "stop"
+     }
+    },
+    "trip": {
+     "data": {
+      "id": "BaseSouthWeekday-877281-6329",
+      "type": "trip"
+     }
+    }
+   }
+  },
+  {
+   "type": "schedule",
+   "id": "schedule-BaseSouthWeekday-877317-7253-NEC-2287-0",
+   "attributes": {
+    "arrival_time": null,
+    "departure_time": "2026-12-28T20:17:00-05:00",
+    "direction_id": 0,
+    "stop_sequence": 0
+   },
+   "relationships": {
+    "route": {
+     "data": {
+      "id": "CR-Fairmount",
+      "type": "route"
+     }
+    },
+    "stop": {
+     "data": {
+      "id": "NEC-2287",
+      "type": "stop"
+     }
+    },
+    "trip": {
+     "data": {
+      "id": "BaseSouthWeekday-877317-7253",
+      "type": "trip"
+     }
+    }
+   }
+  },
+  {
+   "type": "schedule",
+   "id": "schedule-BaseSouthWeekday-877346-6035-NEC-2287-0",
+   "attributes": {
+    "arrival_time": null,
+    "departure_time": "2026-12-28T20:35:00-05:00",
+    "direction_id": 0,
+    "stop_sequence": 0
+   },
+   "relationships": {
+    "route": {
+     "data": {
+      "id": "CR-Providence",
+      "type": "route"
+     }
+    },
+    "stop": {
+     "data": {
+      "id": "NEC-2287",
+      "type": "stop"
+     }
+    },
+    "trip": {
+     "data": {
+      "id": "BaseSouthWeekday-877346-6035",
+      "type": "trip"
+     }
+    }
+   }
+  },
+  {
+   "type": "schedule",
+   "id": "schedule-BaseSouthWeekday-877363-7255-NEC-2287-0",
+   "attributes": {
+    "arrival_time": null,
+    "departure_time": "2026-12-28T20:47:00-05:00",
+    "direction_id": 0,
+    "stop_sequence": 0
+   },
+   "relationships": {
+    "route": {
+     "data": {
+      "id": "CR-Fairmount",
+      "type": "route"
+     }
+    },
+    "stop": {
+     "data": {
+      "id": "NEC-2287",
+      "type": "stop"
+     }
+    },
+    "trip": {
+     "data": {
+      "id": "BaseSouthWeekday-877363-7255",
+      "type": "trip"
+     }
+    }
+   }
+  }
+ ],
+ "included": [
+  {
+   "type": "trip",
+   "id": "BaseSouthWeekday-876932-8027",
+   "attributes": {
+    "name": "8027",
+    "headsign": "New Bedford"
+   }
+  },
+  {
+   "type": "trip",
+   "id": "BaseSouthWeekday-877137-5039",
+   "attributes": {
+    "name": "5039",
+    "headsign": "Worcester"
+   }
+  },
+  {
+   "type": "trip",
+   "id": "BaseSouthWeekday-877198-7037",
+   "attributes": {
+    "name": "7037",
+    "headsign": "Forge Park/495"
+   }
+  },
+  {
+   "type": "trip",
+   "id": "BaseSouthWeekday-877281-6329",
+   "attributes": {
+    "name": "6329",
+    "headsign": "Stoughton"
+   }
+  },
+  {
+   "type": "trip",
+   "id": "BaseSouthWeekday-877317-7253",
+   "attributes": {
+    "name": "7253",
+    "headsign": "Fairmount"
+   }
+  },
+  {
+   "type": "trip",
+   "id": "BaseSouthWeekday-877346-6035",
+   "attributes": {
+    "name": "6035",
+    "headsign": "Providence"
+   }
+  },
+  {
+   "type": "trip",
+   "id": "BaseSouthWeekday-877363-7255",
+   "attributes": {
+    "name": "7255",
+    "headsign": "Readville"
+   }
+  }
+ ]
+}

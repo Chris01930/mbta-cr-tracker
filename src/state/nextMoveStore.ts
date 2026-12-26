@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { loadRoutePredictions } from '../api/mbta';
 import { reducePredictions, type PredictedTrip } from '../lib/nextMove';
+import { predictedArrivals } from '../lib/turnCandidates';
 
 /**
  * The one shared fetch + cache for next-move predictions — the same pattern as
@@ -19,6 +20,8 @@ export type NextMoveState = 'pending' | 'ready' | 'unavailable';
 
 interface NextMoveStoreState {
   trips: PredictedTrip[] | null;
+  /** Each trip's predicted arrival at its last stop (ms), from the same fetch. */
+  arrivals: Record<string, number>;
   /** When `trips` was fetched (ms), or null before the first success. */
   fetchedAt: number | null;
   state: NextMoveState;
@@ -31,6 +34,7 @@ let lastAttemptAt = 0;
 
 export const useNextMoveStore = create<NextMoveStoreState>((set, get) => ({
   trips: null,
+  arrivals: {},
   fetchedAt: null,
   state: 'pending',
 
@@ -44,8 +48,8 @@ export const useNextMoveStore = create<NextMoveStoreState>((set, get) => ({
 
     inFlight = (async () => {
       try {
-        const trips = reducePredictions(await loadRoutePredictions());
-        set({ trips, fetchedAt: Date.now(), state: 'ready' });
+        const doc = await loadRoutePredictions();
+        set({ trips: reducePredictions(doc), arrivals: predictedArrivals(doc), fetchedAt: Date.now(), state: 'ready' });
       } catch {
         // Keep whatever we had; only report "unavailable" when there's nothing.
         if (!get().trips) set({ state: 'unavailable' });
@@ -61,5 +65,5 @@ export const useNextMoveStore = create<NextMoveStoreState>((set, get) => ({
 export function resetNextMoveStore(): void {
   inFlight = null;
   lastAttemptAt = 0;
-  useNextMoveStore.setState({ trips: null, fetchedAt: null, state: 'pending' });
+  useNextMoveStore.setState({ trips: null, arrivals: {}, fetchedAt: null, state: 'pending' });
 }

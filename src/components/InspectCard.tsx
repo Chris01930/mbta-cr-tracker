@@ -14,13 +14,16 @@ import { trainChipTitle, trainHeaderTitle, trainKey } from '../lib/trains';
 import { formatClock } from '../lib/time';
 import { CabLastReport } from './LastSeen';
 import { NextMoveLine } from './NextMove';
+import { PossibleNextRuns, PromotedNextMove, useTurnCandidates } from './TurnCandidates';
 
 /**
  * Bottom inspect card driven by the per-train tap cycle:
  *   stage 1 -> label chip with the destination ("Cab ### · Trn ## → Rockport";
  *              the route name only when there is no destination)
  *   stage 2 -> details: destination header, route display name beneath it,
- *              status, mph, the locomotives on it, and its next move
+ *              status, mph, the locomotives on it, and its next move (or,
+ *              with none assigned on a terminal-bound train, the scheduled
+ *              "Possible next runs")
  *   stage 3 -> next stops (predictions, auto-loaded on entry) and up to two
  *              next moves
  *   (tap again dismisses)
@@ -66,6 +69,10 @@ export function InspectCard() {
   const primaryUnit = units[0];
   const unitInfo = locoInfo(primaryUnit, config);
   const selfInfo = kind === 'loco' && label ? locoInfo(label, config) : undefined;
+
+  // With no assigned next move on a North/South Station-bound train, the
+  // schedule-based "Possible next runs" stand in for the "After this:" line.
+  const turn = useTurnCandidates(train, label, mode === 'live' && (stage ?? 0) >= 2);
 
   const onLoadStops = useCallback(async () => {
     // Bulk-load predictions for every visible trip once (cached by tripId), so
@@ -162,9 +169,14 @@ export function InspectCard() {
             <Detail label="Speed" value={mphLabel(train.spd)} />
             {/* Where this consist goes next (live only — a past frame has no
                 "next"). The fullest screen also shows the move after that. */}
-            {mode === 'live' && !!label && (
-              <NextMoveLine label={label} max={stage >= 3 ? 2 : 1} showAbsence />
-            )}
+            {mode === 'live' &&
+              !!label &&
+              (turn?.kind === 'promoted' ? (
+                <PromotedNextMove moves={turn.moves} max={stage >= 3 ? 2 : 1} />
+              ) : (
+                // The candidate section (below) replaces this line entirely.
+                !turn && <NextMoveLine label={label} max={stage >= 3 ? 2 : 1} showAbsence />
+              ))}
             {/* Locomotive-registered: what the engine is, and the cab riding
                 the other end (reverse pairing lookup). */}
             {kind === 'loco' && (
@@ -216,6 +228,10 @@ export function InspectCard() {
       {stage >= 2 && mode === 'playback' && train.cab && (
         <CabLastReport cab={train.cab} onCenter={focusMap} />
       )}
+
+      {/* Heuristic turn candidates — never alongside "After this:". Outside the
+          tappable area so the list can scroll. */}
+      {stage >= 2 && turn?.kind === 'list' && <PossibleNextRuns terminal={turn.terminal} rows={turn.rows} />}
 
       {/* Stage 3: next stops (outside the tappable area so the list can scroll) */}
       {stage >= 3 && (

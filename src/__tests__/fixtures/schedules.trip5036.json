@@ -1,0 +1,454 @@
+{
+ "data": [
+  {
+   "type": "schedule",
+   "id": "schedule-BaseSouthWeekday-877342-5036-WML-0442-CS-0",
+   "attributes": {
+    "arrival_time": null,
+    "departure_time": "2026-12-28T18:35:00-05:00",
+    "direction_id": 1,
+    "stop_sequence": 0
+   },
+   "relationships": {
+    "route": {
+     "data": {
+      "id": "CR-Worcester",
+      "type": "route"
+     }
+    },
+    "stop": {
+     "data": {
+      "id": "WML-0442-CS",
+      "type": "stop"
+     }
+    },
+    "trip": {
+     "data": {
+      "id": "BaseSouthWeekday-877342-5036",
+      "type": "trip"
+     }
+    }
+   }
+  },
+  {
+   "type": "schedule",
+   "id": "schedule-BaseSouthWeekday-877342-5036-WML-0364-02-10",
+   "attributes": {
+    "arrival_time": "2026-12-28T18:47:00-05:00",
+    "departure_time": "2026-12-28T18:47:00-05:00",
+    "direction_id": 1,
+    "stop_sequence": 10
+   },
+   "relationships": {
+    "route": {
+     "data": {
+      "id": "CR-Worcester",
+      "type": "route"
+     }
+    },
+    "stop": {
+     "data": {
+      "id": "WML-0364-02",
+      "type": "stop"
+     }
+    },
+    "trip": {
+     "data": {
+      "id": "BaseSouthWeekday-877342-5036",
+      "type": "trip"
+     }
+    }
+   }
+  },
+  {
+   "type": "schedule",
+   "id": "schedule-BaseSouthWeekday-877342-5036-WML-0340-02-20",
+   "attributes": {
+    "arrival_time": "2026-12-28T18:52:00-05:00",
+    "departure_time": "2026-12-28T18:52:00-05:00",
+    "direction_id": 1,
+    "stop_sequence": 20
+   },
+   "relationships": {
+    "route": {
+     "data": {
+      "id": "CR-Worcester",
+      "type": "route"
+     }
+    },
+    "stop": {
+     "data": {
+      "id": "WML-0340-02",
+      "type": "stop"
+     }
+    },
+    "trip": {
+     "data": {
+      "id": "BaseSouthWeekday-877342-5036",
+      "type": "trip"
+     }
+    }
+   }
+  },
+  {
+   "type": "schedule",
+   "id": "schedule-BaseSouthWeekday-877342-5036-WML-0274-02-30",
+   "attributes": {
+    "arrival_time": "2026-12-28T19:01:00-05:00",
+    "departure_time": "2026-12-28T19:01:00-05:00",
+    "direction_id": 1,
+    "stop_sequence": 30
+   },
+   "relationships": {
+    "route": {
+     "data": {
+      "id": "CR-Worcester",
+      "type": "route"
+     }
+    },
+    "stop": {
+     "data": {
+      "id": "WML-0274-02",
+      "type": "stop"
+     }
+    },
+    "trip": {
+     "data": {
+      "id": "BaseSouthWeekday-877342-5036",
+      "type": "trip"
+     }
+    }
+   }
+  },
+  {
+   "type": "schedule",
+   "id": "schedule-BaseSouthWeekday-877342-5036-WML-0252-02-40",
+   "attributes": {
+    "arrival_time": "2026-12-28T19:05:00-05:00",
+    "departure_time": "2026-12-28T19:05:00-05:00",
+    "direction_id": 1,
+    "stop_sequence": 40
+   },
+   "relationships": {
+    "route": {
+     "data": {
+      "id": "CR-Worcester",
+      "type": "route"
+     }
+    },
+    "stop": {
+     "data": {
+      "id": "WML-0252-02",
+      "type": "stop"
+     }
+    },
+    "trip": {
+     "data": {
+      "id": "BaseSouthWeekday-877342-5036",
+      "type": "trip"
+     }
+    }
+   }
+  },
+  {
+   "type": "schedule",
+   "id": "schedule-BaseSouthWeekday-877342-5036-WML-0214-01-50",
+   "attributes": {
+    "arrival_time": "2026-12-28T19:15:00-05:00",
+    "departure_time": "2026-12-28T19:15:00-05:00",
+    "direction_id": 1,
+    "stop_sequence": 50
+   },
+   "relationships": {
+    "route": {
+     "data": {
+      "id": "CR-Worcester",
+      "type": "route"
+     }
+    },
+    "stop": {
+     "data": {
+      "id": "WML-0214-01",
+      "type": "stop"
+     }
+    },
+    "trip": {
+     "data": {
+      "id": "BaseSouthWeekday-877342-5036",
+      "type": "trip"
+     }
+    }
+   }
+  },
+  {
+   "type": "schedule",
+   "id": "schedule-BaseSouthWeekday-877342-5036-WML-0199-01-60",
+   "attributes": {
+    "arrival_time": "2026-12-28T19:20:00-05:00",
+    "departure_time": "2026-12-28T19:20:00-05:00",
+    "direction_id": 1,
+    "stop_sequence": 60
+   },
+   "relationships": {
+    "route": {
+     "data": {
+      "id": "CR-Worcester",
+      "type": "route"
+     }
+    },
+    "stop": {
+     "data": {
+      "id": "WML-0199-01",
+      "type": "stop"
+     }
+    },
+    "trip": {
+     "data": {
+      "id": "BaseSouthWeekday-877342-5036",
+      "type": "trip"
+     }
+    }
+   }
+  },
+  {
+   "type": "schedule",
+   "id": "schedule-BaseSouthWeekday-877342-5036-WML-0177-01-70",
+   "attributes": {
+    "arrival_time": "2026-12-28T19:25:00-05:00",
+    "departure_time": "2026-12-28T19:25:00-05:00",
+    "direction_id": 1,
+    "stop_sequence": 70
+   },
+   "relationships": {
+    "route": {
+     "data": {
+      "id": "CR-Worcester",
+      "type": "route"
+     }
+    },
+    "stop": {
+     "data": {
+      "id": "WML-0177-01",
+      "type": "stop"
+     }
+    },
+    "trip": {
+     "data": {
+      "id": "BaseSouthWeekday-877342-5036",
+      "type": "trip"
+     }
+    }
+   }
+  },
+  {
+   "type": "schedule",
+   "id": "schedule-BaseSouthWeekday-877342-5036-WML-0147-01-80",
+   "attributes": {
+    "arrival_time": "2026-12-28T19:31:00-05:00",
+    "departure_time": "2026-12-28T19:31:00-05:00",
+    "direction_id": 1,
+    "stop_sequence": 80
+   },
+   "relationships": {
+    "route": {
+     "data": {
+      "id": "CR-Worcester",
+      "type": "route"
+     }
+    },
+    "stop": {
+     "data": {
+      "id": "WML-0147-01",
+      "type": "stop"
+     }
+    },
+    "trip": {
+     "data": {
+      "id": "BaseSouthWeekday-877342-5036",
+      "type": "trip"
+     }
+    }
+   }
+  },
+  {
+   "type": "schedule",
+   "id": "schedule-BaseSouthWeekday-877342-5036-WML-0135-01-90",
+   "attributes": {
+    "arrival_time": "2026-12-28T19:34:00-05:00",
+    "departure_time": "2026-12-28T19:34:00-05:00",
+    "direction_id": 1,
+    "stop_sequence": 90
+   },
+   "relationships": {
+    "route": {
+     "data": {
+      "id": "CR-Worcester",
+      "type": "route"
+     }
+    },
+    "stop": {
+     "data": {
+      "id": "WML-0135-01",
+      "type": "stop"
+     }
+    },
+    "trip": {
+     "data": {
+      "id": "BaseSouthWeekday-877342-5036",
+      "type": "trip"
+     }
+    }
+   }
+  },
+  {
+   "type": "schedule",
+   "id": "schedule-BaseSouthWeekday-877342-5036-WML-0125-01-100",
+   "attributes": {
+    "arrival_time": "2026-12-28T19:37:00-05:00",
+    "departure_time": "2026-12-28T19:37:00-05:00",
+    "direction_id": 1,
+    "stop_sequence": 100
+   },
+   "relationships": {
+    "route": {
+     "data": {
+      "id": "CR-Worcester",
+      "type": "route"
+     }
+    },
+    "stop": {
+     "data": {
+      "id": "WML-0125-01",
+      "type": "stop"
+     }
+    },
+    "trip": {
+     "data": {
+      "id": "BaseSouthWeekday-877342-5036",
+      "type": "trip"
+     }
+    }
+   }
+  },
+  {
+   "type": "schedule",
+   "id": "schedule-BaseSouthWeekday-877342-5036-WML-0035-02-110",
+   "attributes": {
+    "arrival_time": "2026-12-28T19:48:00-05:00",
+    "departure_time": "2026-12-28T19:48:00-05:00",
+    "direction_id": 1,
+    "stop_sequence": 110
+   },
+   "relationships": {
+    "route": {
+     "data": {
+      "id": "CR-Worcester",
+      "type": "route"
+     }
+    },
+    "stop": {
+     "data": {
+      "id": "WML-0035-02",
+      "type": "stop"
+     }
+    },
+    "trip": {
+     "data": {
+      "id": "BaseSouthWeekday-877342-5036",
+      "type": "trip"
+     }
+    }
+   }
+  },
+  {
+   "type": "schedule",
+   "id": "schedule-BaseSouthWeekday-877342-5036-WML-0025-05-120",
+   "attributes": {
+    "arrival_time": "2026-12-28T19:53:00-05:00",
+    "departure_time": "2026-12-28T19:53:00-05:00",
+    "direction_id": 1,
+    "stop_sequence": 120
+   },
+   "relationships": {
+    "route": {
+     "data": {
+      "id": "CR-Worcester",
+      "type": "route"
+     }
+    },
+    "stop": {
+     "data": {
+      "id": "WML-0025-05",
+      "type": "stop"
+     }
+    },
+    "trip": {
+     "data": {
+      "id": "BaseSouthWeekday-877342-5036",
+      "type": "trip"
+     }
+    }
+   }
+  },
+  {
+   "type": "schedule",
+   "id": "schedule-BaseSouthWeekday-877342-5036-WML-0012-05-130",
+   "attributes": {
+    "arrival_time": "2026-12-28T20:00:00-05:00",
+    "departure_time": "2026-12-28T20:00:00-05:00",
+    "direction_id": 1,
+    "stop_sequence": 130
+   },
+   "relationships": {
+    "route": {
+     "data": {
+      "id": "CR-Worcester",
+      "type": "route"
+     }
+    },
+    "stop": {
+     "data": {
+      "id": "WML-0012-05",
+      "type": "stop"
+     }
+    },
+    "trip": {
+     "data": {
+      "id": "BaseSouthWeekday-877342-5036",
+      "type": "trip"
+     }
+    }
+   }
+  },
+  {
+   "type": "schedule",
+   "id": "schedule-BaseSouthWeekday-877342-5036-NEC-2287-140",
+   "attributes": {
+    "arrival_time": "2026-12-28T20:06:00-05:00",
+    "departure_time": null,
+    "direction_id": 1,
+    "stop_sequence": 140
+   },
+   "relationships": {
+    "route": {
+     "data": {
+      "id": "CR-Worcester",
+      "type": "route"
+     }
+    },
+    "stop": {
+     "data": {
+      "id": "NEC-2287",
+      "type": "stop"
+     }
+    },
+    "trip": {
+     "data": {
+      "id": "BaseSouthWeekday-877342-5036",
+      "type": "trip"
+     }
+    }
+   }
+  }
+ ]
+}
