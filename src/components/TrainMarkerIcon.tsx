@@ -25,7 +25,7 @@ import { UNKNOWN_ACCENT, heritageIconOpacity, puckAppearance } from '../lib/mark
 interface Props {
   color: string;
   bearing: number | null;
-  label: string; // registered label / ghost id — always shown
+  label: string; // badge text: registered label / ghost id, or per the map-label setting
   unit?: string | null; // the LEAD identified locomotive, when there is one
   /** Identified locomotives beyond the lead; >0 draws a "+N" chip. */
   extraUnits?: number;
@@ -86,7 +86,7 @@ export function TrainMarkerIcon({
       )}
       <View style={[styles.badge, isUnknown && styles.badgeUnknown]}>
         <Text style={[styles.badgeText, isUnknown && styles.badgeTextUnknown]} numberOfLines={1}>
-          {isUnknown ? `? ${label}` : label}
+          {isUnknown && label !== '?' ? `? ${label}` : label}
         </Text>
       </View>
     </View>

@@ -6,6 +6,8 @@ import { useConfigStore } from '../config/configStore';
 import { enginesForLabel } from '../lib/pairing';
 import { classify } from '../lib/units';
 import { ALL_VISIBLE, dedupeTrains, trainKey, trainLabel, trainVisible, type VisibilityFilter } from '../lib/trains';
+import { mapLabelText, UNKNOWN_MAP_LABEL } from '../lib/mapLabels';
+import { useSettingsStore } from '../state/settingsStore';
 import { TrainMarkerIcon } from '../components/TrainMarkerIcon';
 
 /**
@@ -29,6 +31,7 @@ export function TrainMarkers({
   const primaryByCab = useStore((s) => s.primaryByCab);
   const selectedKey = useStore((s) => s.selectedKey);
   const config = useConfigStore((s) => s.config);
+  const labelMode = useSettingsStore((s) => s.mapLabelMode);
 
   // Dedupe (by tracking key) and drop classes toggled off. Identified locos
   // must always draw above plain markers where they overlap; render/subview
@@ -51,18 +54,25 @@ export function TrainMarkers({
     () =>
       unique.map((t) => {
         const kind = t.cab ? classify(t.cab, config) : 'unknown';
-        const engines = t.cab
-          ? enginesForLabel(t.cab, kind === 'loco', heritage, assignedAt, primaryByCab).engines
-          : [];
+        const who = t.cab
+          ? enginesForLabel(t.cab, kind === 'loco', heritage, assignedAt, primaryByCab)
+          : { engines: [], pairedCabs: [] };
+        const { engines } = who;
         const notable = engines.some((u) => config.locoByUnit[u]?.notable);
-        return { t, key: trainKey(t), engines, notable, isUnknown: !!t.cab && kind === 'unknown' };
+        // The badge text follows the Settings choice (as reported / loco / cab).
+        const label = mapLabelText(labelMode, trainLabel(t), t.cab ? kind : null, who, t.cab);
+        // An unknown registered label keeps its accent unless the chosen mode
+        // resolved it to a real number through a pairing.
+        const isUnknown =
+          !!t.cab && kind === 'unknown' && (labelMode === 'reported' || label === UNKNOWN_MAP_LABEL);
+        return { t, key: trainKey(t), engines, notable, label, isUnknown };
       }),
-    [unique, config, heritage, assignedAt, primaryByCab],
+    [unique, config, heritage, assignedAt, primaryByCab, labelMode],
   );
 
   return (
     <>
-      {marks.map(({ t, key, engines, notable, isUnknown }) => {
+      {marks.map(({ t, key, engines, notable, label, isUnknown }) => {
         // Explicit z: notable above other identified locos, above plain markers.
         const zIndex = notable ? 1000 : engines.length ? 500 : isUnknown ? 250 : 0;
         return (
@@ -70,7 +80,7 @@ export function TrainMarkers({
             <TrainMarkerIcon
               color={routeColor(t.route)}
               bearing={t.brg}
-              label={trainLabel(t)}
+              label={label}
               unit={engines[0]}
               extraUnits={engines.length - 1}
               selected={key === selectedKey}

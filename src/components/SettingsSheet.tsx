@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Modal, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { useConfigStore } from '../config/configStore';
+import { MAP_LABEL_MODES, MAP_LABEL_OPTIONS } from '../lib/mapLabels';
 import { groupState, routeGroups, type GroupState, type RouteGroup } from '../lib/routeFilters';
 import { useSettingsStore } from '../state/settingsStore';
 
@@ -22,6 +23,9 @@ export function SettingsSheet({ visible, onClose }: { visible: boolean; onClose:
             </TouchableOpacity>
           </View>
           <ScrollView>
+            <Section title="Map">
+              <TrainLabels />
+            </Section>
             <Section title="Notifications">
               <RouteFilters />
             </Section>
@@ -49,6 +53,38 @@ function Group({ title, caption, children }: { title: string; caption?: string; 
       {!!caption && <Text style={styles.caption}>{caption}</Text>}
       <View style={styles.card}>{children}</View>
     </View>
+  );
+}
+
+/**
+ * Map -> train labels: one choice of what the badge under each marker shows.
+ * Applies to live and history maps alike; icons, taps and lists are unaffected.
+ */
+function TrainLabels() {
+  const mode = useSettingsStore((s) => s.mapLabelMode);
+  const setMode = useSettingsStore((s) => s.setMapLabelMode);
+  return (
+    <Group title="Train labels" caption="The number shown under each train on the map.">
+      {MAP_LABEL_MODES.map((m, i) => {
+        const selected = m === mode;
+        return (
+          <TouchableOpacity
+            key={m}
+            testID={`map-label-${m}`}
+            style={[styles.row, i > 0 && styles.divided]}
+            onPress={() => setMode(m)}
+            accessibilityRole="radio"
+            accessibilityState={{ selected }}
+          >
+            <View style={styles.routeText}>
+              <Text style={styles.rowTitle}>{MAP_LABEL_OPTIONS[m].title}</Text>
+              <Text style={styles.rowMeta}>{MAP_LABEL_OPTIONS[m].detail}</Text>
+            </View>
+            <Text style={styles.check}>{selected ? '✓' : ''}</Text>
+          </TouchableOpacity>
+        );
+      })}
+    </Group>
   );
 }
 
@@ -206,6 +242,7 @@ const styles = StyleSheet.create({
   rowTitle: { color: '#fff', fontSize: 14, fontWeight: '700' },
   rowMeta: { color: '#8A909B', fontSize: 12, marginTop: 1 },
   mixed: { color: '#F5A623' },
+  check: { color: '#F5C518', fontSize: 17, fontWeight: '800', width: 20, textAlign: 'right' },
   routeRow: {
     paddingLeft: 18,
     borderTopWidth: StyleSheet.hairlineWidth,

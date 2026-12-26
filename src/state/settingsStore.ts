@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
+import { DEFAULT_MAP_LABEL_MODE, isMapLabelMode, type MapLabelMode } from '../lib/mapLabels';
 import { routeAlertsEnabled, toggleGroup, withRoutes } from '../lib/routeFilters';
 
 /**
@@ -11,49 +12,65 @@ const SETTINGS_KEY = 'settings.v1';
 
 interface PersistedSettings {
   notifications?: { disabledRoutes?: unknown };
+  map?: { trainLabels?: unknown };
 }
 
 interface SettingsState {
   /** Route ids whose alerts are switched off. Empty = every route on. */
   disabledRoutes: string[];
+  /** What the badge under each map marker shows. */
+  mapLabelMode: MapLabelMode;
   hydrated: boolean;
   hydrateSettings: () => Promise<void>;
   setRouteAlerts: (routeId: string, enabled: boolean) => void;
   /** Group toggle: all on -> all off; off or mixed -> all on. */
   toggleRouteGroup: (routeIds: string[]) => void;
+  setMapLabelMode: (mode: MapLabelMode) => void;
 }
 
-function persist(disabledRoutes: string[]): void {
-  const payload: PersistedSettings = { notifications: { disabledRoutes } };
+function persist(s: Pick<SettingsState, 'disabledRoutes' | 'mapLabelMode'>): void {
+  const payload: PersistedSettings = {
+    notifications: { disabledRoutes: s.disabledRoutes },
+    map: { trainLabels: s.mapLabelMode },
+  };
   void AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(payload));
 }
 
 export const useSettingsStore = create<SettingsState>((set, get) => ({
   disabledRoutes: [],
+  mapLabelMode: DEFAULT_MAP_LABEL_MODE,
   hydrated: false,
 
   hydrateSettings: async () => {
     let disabledRoutes: string[] = [];
+    let mapLabelMode: MapLabelMode = DEFAULT_MAP_LABEL_MODE;
     try {
       const raw = await AsyncStorage.getItem(SETTINGS_KEY);
-      const stored = raw ? ((JSON.parse(raw) as PersistedSettings).notifications?.disabledRoutes ?? []) : [];
+      const saved = raw ? (JSON.parse(raw) as PersistedSettings | null) : null;
+      const stored = saved?.notifications?.disabledRoutes ?? [];
       if (Array.isArray(stored)) disabledRoutes = stored.filter((v): v is string => typeof v === 'string' && !!v);
+      if (isMapLabelMode(saved?.map?.trainLabels)) mapLabelMode = saved.map.trainLabels;
     } catch {
-      // corrupt settings — defaults stand (every route enabled)
+      // corrupt settings — defaults stand (every route enabled, reported labels)
     }
-    set({ disabledRoutes, hydrated: true });
+    set({ disabledRoutes, mapLabelMode, hydrated: true });
   },
 
   setRouteAlerts: (routeId, enabled) => {
     const disabledRoutes = withRoutes(get().disabledRoutes, [routeId], enabled);
     set({ disabledRoutes });
-    persist(disabledRoutes);
+    persist(get());
   },
 
   toggleRouteGroup: (routeIds) => {
     const disabledRoutes = toggleGroup(get().disabledRoutes, routeIds);
     set({ disabledRoutes });
-    persist(disabledRoutes);
+    persist(get());
+  },
+
+  setMapLabelMode: (mapLabelMode) => {
+    set({ mapLabelMode });
+    persist(get());
   },
 }));
 
